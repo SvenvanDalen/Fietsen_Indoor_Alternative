@@ -37,6 +37,14 @@ namespace FietsApp.World
             return result;
         }
 
+        /// <summary>Horizontale eenheidsvector naar rechts op punt <paramref name="i"/>, uit de richting tussen de buurpunten.</summary>
+        public static (float x, float z) RightAt(IReadOnlyList<RoutePoint> points, int i)
+        {
+            RoutePoint a = points[Math.Max(0, i - 1)], b = points[Math.Min(points.Count - 1, i + 1)];
+            float dx = b.X - a.X, dz = b.Z - a.Z, length = (float)Math.Sqrt(dx * dx + dz * dz);
+            return length < 1e-6f ? (0f, 0f) : (dz / length, -dx / length);
+        }
+
         static bool Straight(RoutePoint a, RoutePoint b, RoutePoint c)
         {
             double ux = b.X - a.X, uz = b.Z - a.Z, vx = c.X - b.X, vz = c.Z - b.Z;

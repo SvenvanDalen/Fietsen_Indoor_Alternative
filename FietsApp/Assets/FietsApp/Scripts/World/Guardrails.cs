@@ -26,6 +26,7 @@ namespace FietsApp.World
         public const float Offset = 4f;          // m uit het midden van de weg
         const float Step = 4f;                   // m; ook de afstand tussen palen
         const float ProbeAt = 24f, MinDrop = 5f; // zo ver opzij kijken, en zo diep moet het daar zijn
+        const float WallProbeAt = 5.5f, BeyondAt = 14f, MinWall = 1.5f; // boven op een keermuur
         const float MaxGap = 24f, MinLength = 28f;
         const float RoadClearance = 3.6f;        // blijft van een ander stuk weg af (binnenkant haarspeldbocht)
 
@@ -62,7 +63,10 @@ namespace FietsApp.World
         {
             var s = route.Sample(distance);
             float side = right ? 1f : -1f, rx = s.HeadingZ * side, rz = -s.HeadingX * side;
-            if (s.Elevation - grid.HeightAt(s.X + rx * ProbeAt, s.Z + rz * ProbeAt) < MinDrop) return false;
+            bool slope = s.Elevation - grid.HeightAt(s.X + rx * ProbeAt, s.Z + rz * ProbeAt) >= MinDrop;
+            bool wall = s.Elevation - grid.SurfaceAt(s.X + rx * WallProbeAt, s.Z + rz * WallProbeAt) >= MinWall
+                        && s.Elevation - grid.SurfaceAt(s.X + rx * BeyondAt, s.Z + rz * BeyondAt) >= MinWall;
+            if (!slope && !wall) return false;
             return index.Nearest(s.X + rx * Offset, s.Z + rz * Offset).Distance >= RoadClearance;
         }
     }
