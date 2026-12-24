@@ -1150,9 +1150,7 @@ MonoBehaviour:
   unpavedRoadMaterial: {fileID: 2100000, guid: 2e6f8007637125c418edc5a664931230, type: 2}
   cobblesRoadMaterial: {fileID: 2100000, guid: da7e513cc14c0c54aa40c453fcb31523, type: 2}
   snowRoadMaterial: {fileID: 2100000, guid: 37bd700f35b92e84ea81a9597fe0ca6e, type: 2}
-  vergeMaterial: {fileID: 2100000, guid: 8882b3e20fb280141bd52239cad68ac9, type: 2}
   roadWidth: 6
-  vergeWidth: 2.5
   climbId: MontVentoux_Bedoin
   continuousWorld: 1
 --- !u!4 &1397060719
@@ -1189,6 +1187,7 @@ MonoBehaviour:
   stoneMaterial: {fileID: 2100000, guid: 9e1f7424a7b8d06429180add0722c7f4, type: 2}
   paleStoneMaterial: {fileID: 2100000, guid: a45e40d029f716645af1c1f8c622aeba, type: 2}
   guardrailMaterial: {fileID: 2100000, guid: 0815571994e0f234196c7dba5d004186, type: 2}
+  wallMaterial: {fileID: 2100000, guid: 8c8c367d92eb4426a7bdc84345518867, type: 2}
   seed: 42
 --- !u!114 &1397060721
 MonoBehaviour:

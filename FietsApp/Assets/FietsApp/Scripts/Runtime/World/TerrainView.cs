@@ -25,6 +25,8 @@ namespace FietsApp
         [Tooltip("Rotsen op een kale top, zoals de witte kalksteen van de Ventoux.")]
         [SerializeField] Material paleStoneMaterial;
         [SerializeField] Material guardrailMaterial;
+        [Tooltip("Keermuren onder de weg (shader FietsApp/Stenen).")]
+        [SerializeField] Material wallMaterial;
         [SerializeField] int seed = 42;
 
         const int ChunkCells = 32;
@@ -76,6 +78,7 @@ namespace FietsApp
             float t1 = Time.realtimeSinceStartup;
 
             BuildTerrain(grid);
+            BuildVerges(grid);
             BuildRocks(grid, items, climb != null && climb.AboveTreeLine == Ground.Bare);
             _trees = new TreeField(items, treeMaterial, treeImpostorMaterial, _generated, _generated.NewObject("Verre bomen", transform).transform);
             GuardrailMesh.Build(routeView.Route, Guardrails.Place(routeView.Route, grid, routeView.ClimbEnd),
@@ -84,6 +87,15 @@ namespace FietsApp
             new HorizonMesh(grid, horizon, Mix).Build(_generated.NewObject("Horizon", transform).transform, terrainMaterial, _generated);
             Debug.Log($"Terrein: {grid.CountX}×{grid.CountZ} punten, {items.Count} bomen, struiken en rotsen; " +
                       $"berekenen {(t1 - t0) * 1000f:0} ms, meshes {(Time.realtimeSinceStartup - t1) * 1000f:0} ms");
+        }
+
+        void BuildVerges(HeightGrid grid)
+        {
+            var climb = routeView.Climb;
+            float gravelFrom = climb != null && climb.GravelVergeAboveTreeLine ? climb.TreeLine : float.MaxValue;
+            var edges = new RoadEdges(routeView.Route, routeView.RoadPoints, grid);
+            new VergeMesh(routeView.RoadPoints, edges, routeView.HalfRoadWidth, Mix, y => routeView.RealElevation(y) > gravelFrom)
+                .Build(_generated.NewObject("Berm", transform).transform, terrainMaterial, wallMaterial, _generated);
         }
 
         void BuildTerrain(HeightGrid grid)
@@ -125,8 +137,7 @@ namespace FietsApp
                 for (int i = 0; i < row - 1; i++)
                 {
                     int a = j * row + i, b = a + row, c = b + 1, d = a + 1;
-                    // Diagonaal afwisselen geeft een minder streperig patroon.
-                    if (((xs[i] + zs[j]) & 1) == 0) triangles.AddRange(new[] { a, b, c, a, c, d });
+                    if (HeightGrid.DiagonalFromCorner(xs[i], zs[j])) triangles.AddRange(new[] { a, b, c, a, c, d });
                     else triangles.AddRange(new[] { a, b, d, b, c, d });
                 }
                 AddSkirts(grid, xs, zs, vertices, normals, colors, triangles);
