@@ -6,6 +6,7 @@ Werkt in twee stappen, zodat de daglimiet van OpenTopoData (1000 verzoeken) niet
   python tools/build_climbs.py --check          # alleen de weg uit OSM; vergelijkt de lengte met de bekende lengte
   python tools/build_climbs.py                  # daarna: hoogtes en landschap voor de klimmen die nog geen pakket hebben
   python tools/build_climbs.py --packages       # alleen opnieuw inpakken, bijv. na een andere naam of begroeiing
+  python tools/build_climbs.py --horizons       # de bergen aan de horizon van bestaande klimmen (opnieuw) maken
 
 Opties: --only id1,id2 voor een deel, --force om een bestaande klim opnieuw te maken. Klimmen met een pakket worden
 alleen opnieuw ingepakt. Hoogtes worden bewaard in tools/.cache/ (niet in git), zodat een nieuwe poging geen quotum
@@ -22,8 +23,8 @@ import time
 sys.path.insert(0, os.path.dirname(__file__))
 from route_from_osm import (OVERPASS, bridge_structures, distance_m, fetch_elevations, fetch_structures,  # noqa: E402
                             http_json, osrm_path, repair_bumps, resample, route_path, trim_to_climb, write_gpx)
-from terrain_from_tiles import build_terrain  # noqa: E402
-from climb_package import WORK, load_catalog, package, package_all, package_path, save_catalog, work_paths  # noqa: E402
+from terrain_from_tiles import Tiles, build_horizon, build_terrain  # noqa: E402
+from climb_package import WORK, horizon_path, load_catalog, package, package_all, package_path, read_package, save_catalog, work_paths  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG = os.path.join(ROOT, "tools", "climbs.json")
@@ -131,9 +132,25 @@ def build(climb, check_only, force, cache, router="auto"):
     avg = (elevations[-1] - elevations[0]) / (length * 1000.0) * 100.0
     write_gpx(gpx, climb["name"], points, elevations, "srtm30m")
     build_terrain(gpx, terrain)
+    build_horizon(gpx, horizon_path(climb["id"]))
     note = "" if abs(avg - known["avg"]) <= GRADE_TOLERANCE else f"  !! gemiddeld {avg:.1f}%, bekend {known['avg']}%"
     fixed = f", {structures} tunnels/bruggen, {repairs} bulten"
     return f"{length:.1f} km, {elevations[0]:.0f} -> {elevations[-1]:.0f} m, {avg:.1f}%{fixed}{note}"
+
+
+def build_horizons(climbs):
+    """De horizon van klimmen die al een pakket hebben, uit de weg in dat pakket; daarna opnieuw inpakken."""
+    tiles = Tiles(9)
+    os.makedirs(WORK, exist_ok=True)
+    for climb in climbs:
+        if "design" in climb:  # verzonnen klim: de app verzint er ook bergen bij
+            continue
+        gpx = os.path.join(WORK, climb["id"] + ".horizon.gpx")
+        with open(gpx, "w", encoding="utf-8") as f:
+            f.write(read_package(package_path(climb["id"]))[1])
+        build_horizon(gpx, horizon_path(climb["id"]), tiles)
+        os.remove(gpx)
+    return package_all(climbs)
 
 
 def main():
@@ -142,6 +159,7 @@ def main():
     parser.add_argument("--only", help="komma-gescheiden id's")
     parser.add_argument("--force", action="store_true", help="bestaande klim opnieuw maken")
     parser.add_argument("--packages", action="store_true", help="alleen opnieuw inpakken, zonder netwerk")
+    parser.add_argument("--horizons", action="store_true", help="alleen de bergen aan de horizon maken en inpakken")
     parser.add_argument("--router", choices=["auto", "overpass", "osrm"], default="auto",
                         help="waar de weg vandaan komt (auto: Overpass, bij falen OSRM)")
     args = parser.parse_args()
@@ -150,8 +168,8 @@ def main():
     if args.only:
         wanted = set(args.only.split(","))
         climbs = [c for c in climbs if c["id"] in wanted]
-    if args.packages:
-        for cid, outcome in package_all(climbs):
+    if args.packages or args.horizons:
+        for cid, outcome in build_horizons(climbs) if args.horizons else package_all(climbs):
             print(f"  {cid:28} {outcome}")
         return
     # Fantasieklimmen (met "design") hebben geen echte weg; die bouwt tools/fantasy_climb.py.

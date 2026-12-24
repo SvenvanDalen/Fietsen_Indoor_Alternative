@@ -111,7 +111,16 @@ class Tiles:
         return a * (1 - ty) + b * ty
 
 
-def build_terrain(gpx, out, margin=900.0, spacing=25.0, zoom=13):
+def build_horizon(gpx, out, tiles=None):
+    """
+    De bergen aan de horizon: hetzelfde formaat, maar grof (250 m) en tot 25 km rond de klim. Hoogtes op 4 m
+    afgerond; dat zie je op die afstand niet en het pakket blijft er klein door. Geef tiles mee om tiles tussen
+    klimmen te delen.
+    """
+    return build_terrain(gpx, out, margin=25000.0, spacing=250.0, zoom=9, rounding=4, tiles=tiles)
+
+
+def build_terrain(gpx, out, margin=900.0, spacing=25.0, zoom=13, rounding=1, tiles=None):
     """Schrijft het hoogtebestand voor de klim in gpx naar out; geeft (laagste, hoogste) hoogte terug."""
     text = open(gpx, encoding="utf-8").read()
     points = [(float(a), float(b)) for a, b in re.findall(r'lat="([-\d.]+)" lon="([-\d.]+)"', text)]
@@ -127,14 +136,14 @@ def build_terrain(gpx, out, margin=900.0, spacing=25.0, zoom=13):
     cols = int(math.ceil((east - west) / dlon)) + 1
     print(f"rooster {rows} × {cols} punten om de {spacing:.0f} m; tiles ophalen...")
 
-    tiles = Tiles(zoom)
+    tiles = tiles or Tiles(zoom)
     heights = []
     lowest, highest = math.inf, -math.inf
     for r in range(rows):
         for c in range(cols):
             h = tiles.elevation(south + r * dlat, west + c * dlon)
             lowest, highest = min(lowest, h), max(highest, h)
-            heights.append(int(round(h)))
+            heights.append(int(round(h / rounding)) * rounding)
 
     with open(out, "wb") as f:
         f.write(b"FDEM")

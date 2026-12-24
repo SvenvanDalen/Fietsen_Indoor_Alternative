@@ -5,6 +5,7 @@ Een pakket (FietsApp/Assets/FietsApp/Resources/Klimmen/<id>.klim.bytes; .bytes z
   klim.json      naam, gebied, land, kerncijfers, begroeiing, ondergrond, herkenningspunt, bron en licentie
   route.gpx      de weg met ruwe hoogte (tools/route_from_osm.py of tools/fantasy_climb.py)
   terrain.bytes  het landschap eromheen (tools/terrain_from_tiles.py); ontbreekt bij een fantasieklim
+  horizon.bytes  de bergen tot 25 km eromheen, grof (zelfde formaat; sinds formaat 2); ontbreekt bij een fantasieklim
 
 Naast de pakketten staat catalogus.json: per klim versie, formaat en sha256. De app haalt die van GitHub op en
 downloadt nieuwe of gewijzigde pakketten (story 4.16). Een pakket krijgt een hogere versie zodra de inhoud
@@ -24,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGES = os.path.join(ROOT, "FietsApp", "Assets", "FietsApp", "Resources", "Klimmen")
 CATALOG_FILE = os.path.join(PACKAGES, "catalogus.json")
 WORK = os.path.join(ROOT, "tools", ".cache", "klimmen")  # GPX en landschap tijdens het bouwen (niet in git)
-FORMAT = 1
+FORMAT = 2
 EXTENSION = ".klim.bytes"
 ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
@@ -58,6 +59,11 @@ def package_path(climb_id):
 def work_paths(climb_id):
     """Waar de bouwscripts GPX en landschap van een klim neerzetten voordat ze in het pakket gaan."""
     return os.path.join(WORK, climb_id + ".gpx"), os.path.join(WORK, climb_id + ".terrain.bytes")
+
+
+def horizon_path(climb_id):
+    """Waar tools/build_climbs.py --horizons de bergen aan de horizon neerzet."""
+    return os.path.join(WORK, climb_id + ".horizon.bytes")
 
 
 def read_gpx_points(text):
@@ -139,7 +145,7 @@ def figures(points):
             "elevation_gain": round(gain, 1)}
 
 
-def climb_json(climb, gpx_text, has_terrain, version):
+def climb_json(climb, gpx_text, has_terrain, has_horizon, version):
     """De inhoud van klim.json voor een klim uit tools/climbs.json."""
     vegetation = dict(BIOMES.get(climb.get("biome"), BIOMES["heuvels"]))
     vegetation.update(climb.get("vegetation", {}))
@@ -159,6 +165,7 @@ def climb_json(climb, gpx_text, has_terrain, version):
         "license": climb.get("license", FANTASY_LICENSE if fantasy else REAL_LICENSE),
         "route": "route.gpx",
         "terrain": "terrain.bytes" if has_terrain else None,
+        "horizon": "horizon.bytes" if has_horizon else None,
     }
 
 
@@ -173,22 +180,25 @@ def _zip(files):
     return buffer.getvalue()
 
 
-def make_package(climb, gpx_text, terrain, version):
+def make_package(climb, gpx_text, terrain, horizon, version):
     """De zip als bytes."""
-    info = climb_json(climb, gpx_text, terrain is not None, version)
+    info = climb_json(climb, gpx_text, terrain is not None, horizon is not None, version)
     files = [("klim.json", json.dumps(info, ensure_ascii=False, indent=2) + "\n"), ("route.gpx", gpx_text)]
     if terrain is not None:
         files.append(("terrain.bytes", terrain))
+    if horizon is not None:
+        files.append(("horizon.bytes", horizon))
     return _zip(files)
 
 
 def read_package(path):
-    """(klim.json, GPX-tekst, landschap of None) uit een bestaand pakket."""
+    """(klim.json, GPX-tekst, landschap of None, horizon of None) uit een bestaand pakket."""
     with zipfile.ZipFile(path) as z:
         info = json.loads(z.read("klim.json").decode("utf-8"))
         gpx = z.read(info["route"]).decode("utf-8")
         terrain = z.read(info["terrain"]) if info.get("terrain") else None
-    return info, gpx, terrain
+        horizon = z.read(info["horizon"]) if info.get("horizon") else None
+    return info, gpx, terrain, horizon
 
 
 def load_catalog():
@@ -204,32 +214,33 @@ def save_catalog(catalog):
 
 
 def sources(climb):
-    """GPX-tekst en landschap van een klim: vers gebouwd uit de werkmap, anders uit het bestaande pakket."""
+    """GPX-tekst, landschap en horizon van een klim: vers gebouwd uit de werkmap, anders uit het bestaande pakket."""
+    gpx = terrain = horizon = None
+    if os.path.exists(package_path(climb["id"])):
+        _, gpx, terrain, horizon = read_package(package_path(climb["id"]))
     gpx_path, terrain_path = work_paths(climb["id"])
     if os.path.exists(gpx_path):
         gpx = open(gpx_path, encoding="utf-8").read()
         terrain = open(terrain_path, "rb").read() if os.path.exists(terrain_path) else None
-        return gpx, terrain
-    if os.path.exists(package_path(climb["id"])):
-        _, gpx, terrain = read_package(package_path(climb["id"]))
-        return gpx, terrain
-    return None, None
+    if os.path.exists(horizon_path(climb["id"])):
+        horizon = open(horizon_path(climb["id"]), "rb").read()
+    return gpx, terrain, horizon
 
 
 def package(climb, catalog):
     """Maakt of vernieuwt het pakket van een klim en zijn regel in de catalogus. Geeft wat er gebeurde."""
-    gpx, terrain = sources(climb)
+    gpx, terrain, horizon = sources(climb)
     if gpx is None:
         return "geen GPX"
     entry = next((e for e in catalog["climbs"] if e["id"] == climb["id"]), None)
     version = entry["version"] if entry else 1
-    data = make_package(climb, gpx, terrain, version)
+    data = make_package(climb, gpx, terrain, horizon, version)
     sha = hashlib.sha256(data).hexdigest()
     if entry and entry["sha256"] == sha and entry["format"] == FORMAT and os.path.exists(package_path(climb["id"])):
         return f"ongewijzigd (versie {version})"
     if entry:  # inhoud gewijzigd: nieuwe versie, zodat de app hem opnieuw downloadt
         version += 1
-        data = make_package(climb, gpx, terrain, version)
+        data = make_package(climb, gpx, terrain, horizon, version)
         sha = hashlib.sha256(data).hexdigest()
     else:
         entry = {"id": climb["id"]}

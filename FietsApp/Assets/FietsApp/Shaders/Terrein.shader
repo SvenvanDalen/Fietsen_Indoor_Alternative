@@ -27,6 +27,8 @@ Shader "FietsApp/Terrein"
         _MacroStrength("Sterkte vlekken", Range(0, 1)) = 0.35
         _DryGrass("Droog gras in de vlekken", Color) = (0.86, 0.80, 0.52, 1)
         _Smoothness("Gladheid", Range(0, 1)) = 0.08
+        _Canopy("Bos van ver af gezien", Color) = (0.085, 0.14, 0.055, 1)
+        _CanopyFrom("Bos in de verte vanaf (m)", Float) = 350
     }
 
     SubShader
@@ -40,7 +42,8 @@ Shader "FietsApp/Terrein"
             float4 _TileSize;
             half4 _Tint0, _Tint1, _Tint2, _Tint3;
             float _FarScale, _FarDistance, _NormalStrength, _NormalDistance, _MacroStrength;
-            half4 _DryGrass;
+            half4 _DryGrass, _Canopy;
+            float _CanopyFrom;
             half _Smoothness;
         CBUFFER_END
         ENDHLSL
@@ -100,11 +103,11 @@ Shader "FietsApp/Terrein"
             }
 
             // Waarderuis 0..1 voor de grote vlekken; goedkoper dan een extra textuur.
-            float Hash(float2 p)
+            // Met gehele getallen: precies hetzelfde voor buurcellen, ook ver van de oorsprong.
+            float Hash(float2 cell)
             {
-                p = frac(p * float2(123.34, 456.21));
-                p += dot(p, p + 45.32);
-                return frac(p.x * p.y);
+                uint2 q = (uint2)(int2)cell * uint2(1597334673u, 3812015801u);
+                return ((q.x ^ q.y) * 1597334673u) * (1.0 / 4294967295.0);
             }
 
             float ValueNoise(float2 p)
@@ -162,7 +165,10 @@ Shader "FietsApp/Terrein"
                 {
                     half3 c = 0; half2 n = 0;
                     SampleTop(TEXTURE2D_ARGS(_ForestMap, sampler_GrassMap), _ForestNormal, positionWS.xz / _TileSize.w, far, withNormal, c, n, 1);
-                    color += c * _Tint3.rgb * w.a;
+                    // Ver weg staan er geen losse bomen meer; daar krijgt de grond de kleur van het kronendak.
+                    float canopy = smoothstep(_CanopyFrom, _CanopyFrom * 3.0, distance);
+                    float crowns = ValueNoise(positionWS.xz / 14.0) * 0.5 + ValueNoise(positionWS.xz / 70.0) * 0.5;
+                    color += lerp(c * _Tint3.rgb, _Canopy.rgb * lerp(0.55, 1.5, crowns), canopy) * w.a;
                     normalTop += n * w.a;
                 }
                 UNITY_BRANCH if (w.g > 0.004)

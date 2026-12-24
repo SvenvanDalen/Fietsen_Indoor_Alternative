@@ -83,6 +83,19 @@ namespace FietsApp.Tests
             Assert.That(climb.SummitTower, Is.True);
             Assert.That(climb.SummitLongitude, Is.EqualTo(5.27843).Within(1e-9));
             Assert.That(climb.Terrain, Is.EqualTo(new byte[] { 1, 2, 3 }));
+            Assert.That(climb.Horizon, Is.Null, "pakket van vóór formaat 2");
+        }
+
+        [Test]
+        public void ReadsHorizon_AndRefusesWhenTheFileIsMissing()
+        {
+            var info = Encoding.UTF8.GetBytes(FakePackages.Info("Alp", format: 2, extra: ", \"horizon\": \"horizon.bytes\""));
+            var route = ("route.gpx", Encoding.UTF8.GetBytes(FakePackages.Gpx));
+
+            var climb = ClimbPackage.Read(FakePackages.Zip(("klim.json", info), route, ("horizon.bytes", new byte[] { 4, 5 })));
+
+            Assert.That(climb.Horizon, Is.EqualTo(new byte[] { 4, 5 }));
+            Assert.Throws<ClimbPackageException>(() => ClimbPackage.Read(FakePackages.Zip(("klim.json", info), route)));
         }
 
         [Test]

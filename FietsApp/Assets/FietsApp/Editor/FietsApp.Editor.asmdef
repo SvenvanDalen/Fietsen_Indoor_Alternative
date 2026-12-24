@@ -3,7 +3,9 @@
     "rootNamespace": "FietsApp.Editor",
     "references": [
         "FietsApp.Runtime",
-        "FietsApp.World"
+        "FietsApp.World",
+        "FietsApp.Climbs",
+        "FietsApp.Training"
     ],
     "includePlatforms": [
         "Editor"
