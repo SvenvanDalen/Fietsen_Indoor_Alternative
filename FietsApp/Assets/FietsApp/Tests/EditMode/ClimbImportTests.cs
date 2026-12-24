@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
+using FietsApp.Climbs;
 using FietsApp.World;
 using NUnit.Framework;
 
@@ -129,10 +128,10 @@ namespace FietsApp.Tests
 
     public class MontVentouxTests
     {
-        // Het GPX-bestand uit tools/route_from_osm.py; tests draaien met de projectmap als werkmap.
-        const string GpxPath = "Assets/FietsApp/Routes/MontVentoux_Bedoin.gpx";
+        // Het klimpakket uit tools/build_climbs.py.
+        const string Id = "MontVentoux_Bedoin";
 
-        static Route Load() => ClimbImport.FromGpx(Gpx.Parse(File.ReadAllText(GpxPath, Encoding.UTF8)));
+        static Route Load() => TestPackages.Route(Id);
 
         [Test]
         public void MatchesTheKnownClimbFromBedoin()
@@ -165,9 +164,9 @@ namespace FietsApp.Tests
 
     public class AlpeDHuezTests
     {
-        const string GpxPath = "Assets/FietsApp/Routes/AlpeDHuez.gpx";
+        const string Id = "AlpeDHuez";
 
-        static Route Load() => ClimbImport.FromGpx(Gpx.Parse(File.ReadAllText(GpxPath, Encoding.UTF8)));
+        static Route Load() => TestPackages.Route(Id);
 
         [Test]
         public void MatchesTheKnownClimb()
@@ -203,9 +202,9 @@ namespace FietsApp.Tests
 
     public class StelvioTests
     {
-        const string GpxPath = "Assets/FietsApp/Routes/Stelvio_Prato.gpx";
+        const string Id = "Stelvio_Prato";
 
-        static Route Load() => ClimbImport.FromGpx(Gpx.Parse(File.ReadAllText(GpxPath, Encoding.UTF8)));
+        static Route Load() => TestPackages.Route(Id);
 
         [Test]
         public void MatchesTheKnownClimbFromPrato()
@@ -232,9 +231,9 @@ namespace FietsApp.Tests
 
     public class FinestreTests
     {
-        const string GpxPath = "Assets/FietsApp/Routes/Finestre_Susa.gpx";
+        const string Id = "Finestre_Susa";
 
-        static Route Load() => ClimbImport.FromGpx(Gpx.Parse(File.ReadAllText(GpxPath, Encoding.UTF8)));
+        static Route Load() => TestPackages.Route(Id);
 
         [Test]
         public void MatchesTheKnownClimbFromSusa()
@@ -259,28 +258,54 @@ namespace FietsApp.Tests
         }
     }
 
-    public class ClimbAssetTests
+    public class BananenbergTests
+    {
+        const string Id = "Bananenberg";
+
+        static Route Load() => TestPackages.Route(Id);
+
+        [Test]
+        public void MatchesTheDesign()
+        {
+            var stats = ClimbStats.Of(Load());
+
+            // Ontwerp in tools/climbs.json: 9,94 km van 1250 naar 2105 m (8,6%), met een muur van 600 m aan 17%
+            // die na het gladstrijken (Gauss σ 150 m) nog ±16,6% per 100 m is.
+            Assert.That(stats.LengthMeters / 1000f, Is.EqualTo(9.94f).Within(0.05f));
+            Assert.That(stats.StartElevation, Is.EqualTo(1250f).Within(5f));
+            Assert.That(stats.EndElevation, Is.EqualTo(2105f).Within(5f));
+            Assert.That(stats.AverageGradePercent, Is.EqualTo(8.6f).Within(0.1f));
+            Assert.That(stats.MaxGradePercent, Is.InRange(15f, 17.5f));
+            Assert.That(stats.MinGradePercent, Is.GreaterThan(3f));
+            Assert.That(ClimbCategories.Of(stats), Is.EqualTo(ClimbCategory.HC));
+        }
+
+        [Test]
+        public void HasTheStairOfHairpins()
+        {
+            Assert.That(Hairpins.Count(Load()), Is.EqualTo(8));
+        }
+    }
+
+    public class ClimbSurfaceTests
     {
         [Test]
         public void GravelSection()
         {
-            var climb = UnityEngine.ScriptableObject.CreateInstance<Climb>();
-            climb.surfaces = new[] { new SurfaceSection { from = 10480f, to = 100000f, surface = Surface.Gravel } };
+            var climb = new Climb { Surfaces = new[] { new SurfaceSection { from = 10480f, to = 100000f, surface = Surface.Gravel } } };
 
             Assert.That(climb.SurfaceAt(10000f), Is.EqualTo(Surface.Asphalt));
             Assert.That(climb.SurfaceAt(10480f), Is.EqualTo(Surface.Gravel));
             Assert.That(climb.SurfaceAt(17000f), Is.EqualTo(Surface.Gravel));
-            UnityEngine.Object.DestroyImmediate(climb);
         }
 
         [Test]
         public void Asphalt_ByDefault()
         {
-            var climb = UnityEngine.ScriptableObject.CreateInstance<Climb>();
+            var climb = new Climb();
 
             Assert.That(climb.SurfaceAt(0f), Is.EqualTo(Surface.Asphalt));
             Assert.That(climb.SurfaceAt(5000f), Is.EqualTo(Surface.Asphalt));
-            UnityEngine.Object.DestroyImmediate(climb);
         }
     }
 

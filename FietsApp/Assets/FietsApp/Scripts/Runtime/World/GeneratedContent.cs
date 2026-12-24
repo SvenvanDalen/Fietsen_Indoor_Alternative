@@ -24,6 +24,16 @@ namespace FietsApp
             return go;
         }
 
+        /// <summary>Een object dat één mesh tekent.</summary>
+        public MeshRenderer NewRenderer(string name, Transform parent, Mesh mesh, params Material[] materials)
+        {
+            var go = NewObject(name, parent, typeof(MeshFilter), typeof(MeshRenderer));
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterials = materials;
+            return renderer;
+        }
+
         public Mesh Track(Mesh mesh)
         {
             mesh.hideFlags = Flags;

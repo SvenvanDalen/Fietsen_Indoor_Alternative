@@ -1,0 +1,453 @@
+{
+  "format": 1,
+  "climbs": [
+    {
+      "id": "Agnello",
+      "version": 2,
+      "format": 2,
+      "sha256": "2e8872b1a02d6580eed6ab97ce096b2ff30b0e65b35da438bc7232fa8c277e9d",
+      "file": "Agnello.klim.bytes",
+      "size": 315327
+    },
+    {
+      "id": "Allos_Barcelonnette",
+      "version": 2,
+      "format": 2,
+      "sha256": "d036d94864164a417263493978e459f40c12d6c25c0d56789b3e7dd279a6d32e",
+      "file": "Allos_Barcelonnette.klim.bytes",
+      "size": 209191
+    },
+    {
+      "id": "AlpeDHuez",
+      "version": 2,
+      "format": 2,
+      "sha256": "20d420872004e8f42dc1ec3964489e4bde9ff3f4ae971b9164ea439278d8abf4",
+      "file": "AlpeDHuez.klim.bytes",
+      "size": 106948
+    },
+    {
+      "id": "Angliru",
+      "version": 2,
+      "format": 2,
+      "sha256": "dcf96adfbc1dae8641b16ba26456d084e888de51572052a960f6ac7a86040f2c",
+      "file": "Angliru.klim.bytes",
+      "size": 111358
+    },
+    {
+      "id": "Aspin_Arreau",
+      "version": 2,
+      "format": 2,
+      "sha256": "4acdfba2842b005113ad9b085abaf644a04791bfe2033795cbc4e1004dab6c3e",
+      "file": "Aspin_Arreau.klim.bytes",
+      "size": 112526
+    },
+    {
+      "id": "Aubisque_Laruns",
+      "version": 2,
+      "format": 2,
+      "sha256": "73be5e6eaaf541a09e2954db4482b05e340674d61f3ad9007a04b71d7304df96",
+      "file": "Aubisque_Laruns.klim.bytes",
+      "size": 149034
+    },
+    {
+      "id": "Bananenberg",
+      "version": 2,
+      "format": 2,
+      "sha256": "477bea661f52ac209062d8162582b383c048180147f0d717f90728551e78c4b5",
+      "file": "Bananenberg.klim.bytes",
+      "size": 18569
+    },
+    {
+      "id": "Bonette",
+      "version": 2,
+      "format": 2,
+      "sha256": "535c4f2dfe209546da1d39853b332e37f2282bbff58d74bd4c7aa6ca56722954",
+      "file": "Bonette.klim.bytes",
+      "size": 273106
+    },
+    {
+      "id": "Cauberg",
+      "version": 2,
+      "format": 2,
+      "sha256": "ac563d8394d124411afae33120210d4ff18e03f2e9a1081d694631533c4d5aa8",
+      "file": "Cauberg.klim.bytes",
+      "size": 25121
+    },
+    {
+      "id": "Colombiere",
+      "version": 2,
+      "format": 2,
+      "sha256": "85639697d53a21bbc9f76f564285a4e76557ae6012ca10a9658845ac370e8a10",
+      "file": "Colombiere.klim.bytes",
+      "size": 205307
+    },
+    {
+      "id": "CroixDeFer",
+      "version": 2,
+      "format": 2,
+      "sha256": "8cc861e2b2d74624146b7926412563ecc88c540a8a2a7ee3ccd2b170fba8a3a8",
+      "file": "CroixDeFer.klim.bytes",
+      "size": 376579
+    },
+    {
+      "id": "Falzarego_Cortina",
+      "version": 2,
+      "format": 2,
+      "sha256": "53a2cf4676cffb7cc62f411ef2fe257677799524a9d5675182a850ecce80e9c2",
+      "file": "Falzarego_Cortina.klim.bytes",
+      "size": 175753
+    },
+    {
+      "id": "Fedaia",
+      "version": 2,
+      "format": 2,
+      "sha256": "b1302885699a5c8768b7ee0ec3ecba1e0593aa85e586b3adbac7b58c8f8b972d",
+      "file": "Fedaia.klim.bytes",
+      "size": 186586
+    },
+    {
+      "id": "Finestre_Susa",
+      "version": 2,
+      "format": 2,
+      "sha256": "d73c0edbf878e1e5e809ebb2f0e0a964b33226eebc99d979d829885dad2a90c7",
+      "file": "Finestre_Susa.klim.bytes",
+      "size": 128790
+    },
+    {
+      "id": "Furka_Realp",
+      "version": 2,
+      "format": 2,
+      "sha256": "30a31de85e019d7f4657ab5bf45648525e5fe54e6fadbe6101abc4f284e7f098",
+      "file": "Furka_Realp.klim.bytes",
+      "size": 149138
+    },
+    {
+      "id": "Galibier_Valloire",
+      "version": 2,
+      "format": 2,
+      "sha256": "c788d44823fb6a3638a9d5de76ce7d608cdc8f3d51ea41e05be3ba341348bd12",
+      "file": "Galibier_Valloire.klim.bytes",
+      "size": 180589
+    },
+    {
+      "id": "Gardena_Corvara",
+      "version": 2,
+      "format": 2,
+      "sha256": "e101599d624759bcc9663ef6ffeea5105776aafc7cd2bc49d90ce015989c3548",
+      "file": "Gardena_Corvara.klim.bytes",
+      "size": 92393
+    },
+    {
+      "id": "Gavia",
+      "version": 2,
+      "format": 2,
+      "sha256": "4c7e4823ca19f7bb06b36b3ed78bfddc2871ae5c9892dce852f38f387c0f8cc8",
+      "file": "Gavia.klim.bytes",
+      "size": 180746
+    },
+    {
+      "id": "Giau",
+      "version": 2,
+      "format": 2,
+      "sha256": "312d345ac2fd25a1032d7983d6f26b8128c065581b9ef6cac47308520c68dafe",
+      "file": "Giau.klim.bytes",
+      "size": 101937
+    },
+    {
+      "id": "Glandon",
+      "version": 2,
+      "format": 2,
+      "sha256": "51e491e66d836f6f2196a9542df7f9962256820f354fc2f41241da4989b2b7d9",
+      "file": "Glandon.klim.bytes",
+      "size": 448186
+    },
+    {
+      "id": "GrandBallon",
+      "version": 2,
+      "format": 2,
+      "sha256": "e87678f2f2ab8b7a187dda76225d1eec5ff6957cbd7ac8f51e4ccebe1fdff632",
+      "file": "GrandBallon.klim.bytes",
+      "size": 141210
+    },
+    {
+      "id": "GrandColombier_Culoz",
+      "version": 2,
+      "format": 2,
+      "sha256": "3215f752083d90bce3dbf92ec944ecff1ba5de25f835d9b3403b4895852440a3",
+      "file": "GrandColombier_Culoz.klim.bytes",
+      "size": 115075
+    },
+    {
+      "id": "Granon",
+      "version": 2,
+      "format": 2,
+      "sha256": "0219bdb9882e5be4ff0b78aad2df8e013bef822305a350d22b67efedc0142142",
+      "file": "Granon.klim.bytes",
+      "size": 104937
+    },
+    {
+      "id": "Grimsel_Innertkirchen",
+      "version": 2,
+      "format": 2,
+      "sha256": "bd08aebec23c5552f5d4a35ea373c344c58fbd870efd8656eaf82024bf21002e",
+      "file": "Grimsel_Innertkirchen.klim.bytes",
+      "size": 482213
+    },
+    {
+      "id": "Grossglockner_Heiligenblut",
+      "version": 2,
+      "format": 2,
+      "sha256": "551e41d0ee3d61c343b193b74ced5f42b00acf62db3587880f3852dba5f827a1",
+      "file": "Grossglockner_Heiligenblut.klim.bytes",
+      "size": 151367
+    },
+    {
+      "id": "Hautacam",
+      "version": 2,
+      "format": 2,
+      "sha256": "199188924907e4489e161551dfd014d166f76eba83d87d1b727a47248a481c90",
+      "file": "Hautacam.klim.bytes",
+      "size": 117768
+    },
+    {
+      "id": "Izoard_Briancon",
+      "version": 2,
+      "format": 2,
+      "sha256": "ded2a1e5db006ed83291c1e0999398aaa6acb0d4ee82f95c836ecc8d90c00448",
+      "file": "Izoard_Briancon.klim.bytes",
+      "size": 267190
+    },
+    {
+      "id": "JouxPlane",
+      "version": 2,
+      "format": 2,
+      "sha256": "c117e5ff4fbead57fb133ea2dd4862189287366e360794c3a0ebd4fb6a98444d",
+      "file": "JouxPlane.klim.bytes",
+      "size": 105064
+    },
+    {
+      "id": "Kapelmuur",
+      "version": 2,
+      "format": 2,
+      "sha256": "f62db8f0019876bf03c71a99e76860dbc567376db627400b61abada85c740f18",
+      "file": "Kapelmuur.klim.bytes",
+      "size": 20304
+    },
+    {
+      "id": "Keutenberg",
+      "version": 2,
+      "format": 2,
+      "sha256": "9a21368bfc9d085569aa06f97c5925abea5851f818ec0cb1e771afa6483c8479",
+      "file": "Keutenberg.klim.bytes",
+      "size": 25001
+    },
+    {
+      "id": "Koppenberg",
+      "version": 2,
+      "format": 2,
+      "sha256": "f42d119e5caf23c2608ac25eb57d5b403b78a0b6d7260a8cbf1ad9c17a7dad40",
+      "file": "Koppenberg.klim.bytes",
+      "size": 17394
+    },
+    {
+      "id": "LaRedoute",
+      "version": 2,
+      "format": 2,
+      "sha256": "40c7a7fae22c3d9b653f6d2232ea2dcc5525232b4aac98b1e2c3341dd10afd22",
+      "file": "LaRedoute.klim.bytes",
+      "size": 37830
+    },
+    {
+      "id": "LagosDeCovadonga",
+      "version": 2,
+      "format": 2,
+      "sha256": "73db276bef17b4851730329bac6f1a0bbb50119171ecb74f3f098228ed164a41",
+      "file": "LagosDeCovadonga.klim.bytes",
+      "size": 118293
+    },
+    {
+      "id": "LuzArdiden",
+      "version": 2,
+      "format": 2,
+      "sha256": "cdb7ecd8000865064c65d8cac00ae5c72316e16dc1addb04a4b805638b63cd80",
+      "file": "LuzArdiden.klim.bytes",
+      "size": 130885
+    },
+    {
+      "id": "Madeleine_LaChambre",
+      "version": 2,
+      "format": 2,
+      "sha256": "1f920655a0ffd31f2f387d0c863d88810d93ec86a7ed6ca497388a56c719adc7",
+      "file": "Madeleine_LaChambre.klim.bytes",
+      "size": 233219
+    },
+    {
+      "id": "Mantet_Sahorre",
+      "version": 2,
+      "format": 2,
+      "sha256": "da6648265348751a6aa3c7efd784bcd226aa416001e1a5bcbb0320b34d52827c",
+      "file": "Mantet_Sahorre.klim.bytes",
+      "size": 151018
+    },
+    {
+      "id": "MontVentoux_Bedoin",
+      "version": 2,
+      "format": 2,
+      "sha256": "d5ee3753f03f92e2af43820c8eb598b2bbc4ca5de7dec90bdeb4cd7790ab0e65",
+      "file": "MontVentoux_Bedoin.klim.bytes",
+      "size": 233553
+    },
+    {
+      "id": "MontVentoux_Malaucene",
+      "version": 2,
+      "format": 2,
+      "sha256": "32d1b00b4052905afda80a6aca51aeafaa2867557ac5bcb512ea5b2814eb1103",
+      "file": "MontVentoux_Malaucene.klim.bytes",
+      "size": 167492
+    },
+    {
+      "id": "MontVentoux_Sault",
+      "version": 2,
+      "format": 2,
+      "sha256": "b95c733296b4c81e85d4563956a1a4194b69d8dc192365bd67b887d68a32c30e",
+      "file": "MontVentoux_Sault.klim.bytes",
+      "size": 252767
+    },
+    {
+      "id": "Mortirolo",
+      "version": 2,
+      "format": 2,
+      "sha256": "77c2cc5729ede2c4c0763e0b9ad49fc84ab8131783953e7a4048359254490401",
+      "file": "Mortirolo.klim.bytes",
+      "size": 101734
+    },
+    {
+      "id": "MurDeHuy",
+      "version": 2,
+      "format": 2,
+      "sha256": "4634840bafe054a078ef3667ffe880abed09a2d87ea04652fc7aaf0cbc3eb521",
+      "file": "MurDeHuy.klim.bytes",
+      "size": 28397
+    },
+    {
+      "id": "Paterberg",
+      "version": 2,
+      "format": 2,
+      "sha256": "b49a378acad73c468d5d2d5b702be7f4f5e024c380c04afb51504f1ca54356c5",
+      "file": "Paterberg.klim.bytes",
+      "size": 17749
+    },
+    {
+      "id": "Peyresourde_Luchon",
+      "version": 2,
+      "format": 2,
+      "sha256": "0e57d72d255f7212146269055892f57ad7010f0324c307bf45925b8b2675c732",
+      "file": "Peyresourde_Luchon.klim.bytes",
+      "size": 139468
+    },
+    {
+      "id": "PlancheDesBellesFilles",
+      "version": 2,
+      "format": 2,
+      "sha256": "4e058916d5c4a6ddf89238915e52e6dbd2bb68eeb368b291b31c62e4ccc67d55",
+      "file": "PlancheDesBellesFilles.klim.bytes",
+      "size": 62991
+    },
+    {
+      "id": "PlateauDeBeille",
+      "version": 2,
+      "format": 2,
+      "sha256": "97cc913e6c6143bad174e7610e074aa1161fdb119aa94892475ed34fded4b40a",
+      "file": "PlateauDeBeille.klim.bytes",
+      "size": 107145
+    },
+    {
+      "id": "Pordoi_Arabba",
+      "version": 2,
+      "format": 2,
+      "sha256": "0efe9e2a40f69914c261ed5ed7ccfbba9bb17f63257c4b80f48bb19803064d82",
+      "file": "Pordoi_Arabba.klim.bytes",
+      "size": 106236
+    },
+    {
+      "id": "Pordoi_Canazei",
+      "version": 2,
+      "format": 2,
+      "sha256": "a9890e124023151ba080cd34a1597d1e2744dda329e7d7fdfa4f3671e113a2e3",
+      "file": "Pordoi_Canazei.klim.bytes",
+      "size": 104774
+    },
+    {
+      "id": "PortDeBales",
+      "version": 2,
+      "format": 2,
+      "sha256": "2d8227428a05a5dd879a20d40faac0fa6f55eff7bfcb2a115a00b584cec93d57",
+      "file": "PortDeBales.klim.bytes",
+      "size": 238302
+    },
+    {
+      "id": "Stelvio_Bormio",
+      "version": 2,
+      "format": 2,
+      "sha256": "6b9101fbf56ed9f3a72ffe348a8c47596f83e16c673b75b75f847b9c15780b40",
+      "file": "Stelvio_Bormio.klim.bytes",
+      "size": 262718
+    },
+    {
+      "id": "Stelvio_Prato",
+      "version": 2,
+      "format": 2,
+      "sha256": "49f08ed99740000b684d6b1d4e105624fc730ca1127fd1eb845902c46d44672b",
+      "file": "Stelvio_Prato.klim.bytes",
+      "size": 395654
+    },
+    {
+      "id": "Susten_Innertkirchen",
+      "version": 2,
+      "format": 2,
+      "sha256": "15ad5193c9db0575022ee8732096b0433ea8d496770ac90ca6b9959c7d384b47",
+      "file": "Susten_Innertkirchen.klim.bytes",
+      "size": 323081
+    },
+    {
+      "id": "Telegraphe",
+      "version": 2,
+      "format": 2,
+      "sha256": "447a5c2c9f256cab8bef09e13a3334443dff73baeffc2b1256ad835a4809822d",
+      "file": "Telegraphe.klim.bytes",
+      "size": 103378
+    },
+    {
+      "id": "Tourmalet_Luz",
+      "version": 2,
+      "format": 2,
+      "sha256": "e1719d5fae66a77232a82e5dd961a368d042bc4d103491d3b4c99af454ea2a72",
+      "file": "Tourmalet_Luz.klim.bytes",
+      "size": 254653
+    },
+    {
+      "id": "Tourmalet_SainteMarie",
+      "version": 2,
+      "format": 2,
+      "sha256": "4d325453f9034831362475aad2bfa4777a54ae45654cc7f6851022f03de3d040",
+      "file": "Tourmalet_SainteMarie.klim.bytes",
+      "size": 257545
+    },
+    {
+      "id": "TreCime",
+      "version": 2,
+      "format": 2,
+      "sha256": "874804e100dc9812704cec499531ae0c5dffd90f3588fdb2021edde459a58602",
+      "file": "TreCime.klim.bytes",
+      "size": 115656
+    },
+    {
+      "id": "Zoncolan_Ovaro",
+      "version": 2,
+      "format": 2,
+      "sha256": "164b1d138727be4375b82477381b100cad98af1a79eb5acae1183d45d25f0c6a",
+      "file": "Zoncolan_Ovaro.klim.bytes",
+      "size": 111048
+    }
+  ]
+}

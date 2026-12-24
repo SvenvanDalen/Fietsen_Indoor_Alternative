@@ -1,3 +1,4 @@
+using FietsApp.Training;
 using FietsApp.Recording;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,7 +10,7 @@ namespace FietsApp
     /// Ritsamenvatting (story 5.3): op de top een melding met de klimtijd, en aan het eind van de route een paneel met
     /// tijd, afstand, gemiddeld vermogen, klimtijd en hoogtemeters. Enter, Esc of de knop sluit het paneel.
     /// </summary>
-    public sealed class RideSummaryView : MonoBehaviour
+    public sealed class RideSummaryView : MonoBehaviour, IPanel
     {
         [SerializeField] RideController ride;
         [SerializeField] RouteView routeView;
@@ -86,7 +87,11 @@ namespace FietsApp
             string name = recorder.ClimbName ?? "Rit";
             var climb = log.SecondsBetween(routeView.ClimbStart, routeView.ClimbEnd);
             _title.text = $"<b>{name}</b>  <color=#bbb>ritsamenvatting</color>";
-            _body.text = RideSummaryText.Of(log, climb, log.AveragePowerBetween(routeView.ClimbStart, routeView.ClimbEnd)) +
+            float climbWatts = log.AveragePowerBetween(routeView.ClimbStart, routeView.ClimbEnd);
+            string numbers = climb is double seconds
+                ? $"{RiderNumbers.WattsPerKg(climbWatts, ProfileStore.Current.weightKg):0.00} W/kg  <color=#bbb>(VAM {RiderNumbers.Vam(log.AscentBetween(routeView.ClimbStart, routeView.ClimbEnd), seconds):0} m/u)</color>"
+                : "";
+            _body.text = RideSummaryText.Of(log, climb, climbWatts, numbers) +
                          (_recordLine != null ? $"\n<color=#bbb>Record:</color>  <b>{_recordLine}</b>" : "");
             _panel.SetActive(true);
         }
@@ -112,13 +117,13 @@ namespace FietsApp
             var climb = routeView.Climb;
             if (climb == null) return null; // oefenklim
             string today = System.DateTime.Now.ToString("yyyy-MM-dd");
-            var result = ProfileStore.Current.AddClimbTime(climb.displayName, seconds, today);
+            var result = ProfileStore.Current.AddClimbTime(climb.Name, seconds, today);
             ProfileStore.Save();
             // Eerste keer of nieuw record: dit wordt de ghost voor de volgende keer (9.4).
             if (result.IsFirst || result.IsRecord)
             {
-                var trace = GhostTrace.FromLog(recorder.Log, routeView.ClimbStart, routeView.ClimbEnd, climb.displayName, today);
-                if (trace != null) GhostStore.Save(climb.name, trace);
+                var trace = GhostTrace.FromLog(recorder.Log, routeView.ClimbStart, routeView.ClimbEnd, climb.Name, today);
+                if (trace != null) GhostStore.Save(climb.Id, trace);
             }
             return result.IsRecord ? $"<color=#ffd060>{result.Describe()}</color>" : result.Describe();
         }

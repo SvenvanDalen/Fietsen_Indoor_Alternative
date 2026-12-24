@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using FietsApp.Climbs;
 using FietsApp.World;
 using UnityEngine;
 
@@ -20,16 +21,15 @@ namespace FietsApp
         [SerializeField] Material cobblesRoadMaterial;
         [Tooltip("Sneeuw op de weg (story 4.13).")]
         [SerializeField] Material snowRoadMaterial;
+        [Tooltip("Zelfde materiaal als het terrein (shader FietsApp/Terrein), zodat de berm er naadloos in overloopt.")]
         [SerializeField] Material vergeMaterial;
-        [Tooltip("Berm boven de boomgrens: grind in plaats van gras.")]
-        [SerializeField] Material bareVergeMaterial;
         [SerializeField, Min(2f)] float roadWidth = 6f;
         [SerializeField, Min(0f)] float vergeWidth = 2.5f;
 
-        [Tooltip("De klim (Assets/FietsApp/Routes). Leeg = de oefenklim.")]
-        [SerializeField] Climb climb;
-        [Tooltip("Alle klimmen; samen vormen ze de doorlopende wereld (story 4.11). Leeg = alleen de klim zelf.")]
-        [SerializeField] ClimbLibrary library;
+        [Tooltip("Id van de klim (het klimpakket in Resources/Klimmen, story 4.15). Leeg = de oefenklim.")]
+        [SerializeField] string climbId = "MontVentoux_Bedoin";
+        [Tooltip("Alle klimmen vormen samen de doorlopende wereld (story 4.11). Uit = alleen de klim zelf.")]
+        [SerializeField] bool continuousWorld = true;
 
         readonly GeneratedContent _generated = new GeneratedContent();
         Route _route, _climbRoute, _ownRoute;
@@ -37,23 +37,20 @@ namespace FietsApp
         bool _journeyResolved;
         IHeightSource _naturalHeights;
         CornerSpeeds _corners;
+        Climb _climb;
 
-        static ClimbLibrary _worldFor;
         static WorldMap _world;
+
+        Climb climb => _climb ?? (_climb = string.IsNullOrEmpty(climbId) ? null : ClimbLibrary.Find(climbId));
 
         /// <summary>De doorlopende wereld van alle klimmen in de bibliotheek, eenmalig opgebouwd.</summary>
         public WorldMap World
         {
             get
             {
-                if (library == null || library.climbs == null || library.climbs.Length == 0) return null;
-                if (_worldFor != library || _world == null)
-                {
-                    _world = WorldMap.Build(library.climbs.Where(c => c != null && c.gpx != null)
-                        .Select(c => new WorldClimb(c.name, c.displayName, c.region, ClimbImport.FromGpx(Gpx.Parse(c.gpx.text)))));
-                    _worldFor = library;
-                }
-                return _world;
+                if (!continuousWorld || ClimbLibrary.All.Count == 0) return null;
+                return _world ?? (_world = WorldMap.Build(ClimbLibrary.All
+                    .Select(c => new WorldClimb(c.Id, c.Name, c.Region, ClimbImport.FromGpx(Gpx.Parse(c.Gpx))))));
             }
         }
 
@@ -64,15 +61,15 @@ namespace FietsApp
             {
                 if (_journeyResolved) return _journey;
                 _journeyResolved = true;
-                var placed = climb != null ? World?.Find(climb.name) : null;
+                var placed = climb != null ? World?.Find(climb.Id) : null;
                 _journey = placed != null ? World.Journey(placed) : null;
                 return _journey;
             }
         }
 
         /// <summary>De klim zelf in eigen meters en echte hoogte (voor geografie en statistiek).</summary>
-        public Route OwnRoute => _ownRoute ?? (_ownRoute = climb != null && climb.gpx != null
-            ? ClimbImport.FromGpx(Gpx.Parse(climb.gpx.text))
+        public Route OwnRoute => _ownRoute ?? (_ownRoute = climb != null
+            ? ClimbImport.FromGpx(Gpx.Parse(climb.Gpx))
             : TestRoutes.Testklim());
 
         // Lui aangemaakt, zodat andere componenten de route kunnen opvragen ongeacht in welke volgorde OnEnable draait.
@@ -140,7 +137,8 @@ namespace FietsApp
         /// <summary>Kies een andere klim tijdens het spelen (ritmenu, story 6.3).</summary>
         public void SetClimb(Climb value)
         {
-            climb = value;
+            _climb = value;
+            climbId = value?.Id;
             _generated.DestroyAll();
             OnEnable();
             ClimbChanged?.Invoke();
@@ -148,14 +146,28 @@ namespace FietsApp
 
         /// <summary>Echt landschap in de lokale meters van de route, of null als er geen is.</summary>
         public IHeightSource NaturalHeights =>
-            _naturalHeights ?? (_naturalHeights = climb == null || climb.terrain == null || OwnRoute.Projection == null ? null
+            _naturalHeights ?? (_naturalHeights = climb == null || climb.Terrain == null || OwnRoute.Projection == null ? null
                 : Journey != null
-                    ? new WorldHeights(GeoHeightField.Parse(climb.terrain.bytes), OwnRoute.Projection, Journey.Climb.Placement)
-                    : (IHeightSource)new LocalHeights(GeoHeightField.Parse(climb.terrain.bytes), OwnRoute.Projection));
+                    ? new WorldHeights(GeoHeightField.Parse(climb.Terrain), OwnRoute.Projection, Journey.Climb.Placement)
+                    : (IHeightSource)new LocalHeights(GeoHeightField.Parse(climb.Terrain), OwnRoute.Projection));
+
+        /// <summary>De bergen tot 25 km rond de klim, of null (verzonnen klim, of een pakket van vóór formaat 2).</summary>
+        public IHeightSource FarHeights
+        {
+            get
+            {
+                if (climb?.Horizon == null || OwnRoute.Projection == null) return null;
+                var field = GeoHeightField.Parse(climb.Horizon);
+                // Zonder plek in de wereld ligt de klim op zijn eigen meters en echte hoogte.
+                var placement = Journey != null ? Journey.Climb.Placement : new ClimbPlacement(0f, 0f, 0f, 0f, 0f, 0f);
+                return new WorldHeights(field, OwnRoute.Projection, placement, fade: 4000f);
+            }
+        }
 
         void OnEnable()
         {
-            // Opnieuw inlezen, voor als de GPX of het landschap in de inspector is gewisseld.
+            // Opnieuw inlezen, voor als de klim in de inspector is gewisseld.
+            if (_climb != null && _climb.Id != climbId) _climb = null;
             _route = _climbRoute = _ownRoute = null;
             _journey = null;
             _journeyResolved = false;
@@ -168,31 +180,67 @@ namespace FietsApp
 
         void Build()
         {
-            var pts = Route.Points;
+            // De weg terug is dezelfde weg; tot de top tekenen is genoeg, en zo vallen er geen twee lagen over elkaar.
+            var pts = RoadCurve.Smooth(Route.Points, ClimbEnd);
             float half = roadWidth / 2f;
 
-            // Dwarsprofiel per routepunt, van links naar rechts: (afstand uit het midden, hoogteverschil).
-            var road = new[] { new Vector2(-half, 0f), new Vector2(half, 0f) };
-            var verges = new[]
-            {
-                new Vector2(-half - vergeWidth, -0.15f), new Vector2(-half, 0f),
-                new Vector2(half, 0f), new Vector2(half + vergeWidth, -0.15f),
-            };
-
             // Submesh per ondergrond, in de volgorde van Surface: asfalt, grind, kasseien, sneeuw.
-            AddStrip("Weg", road, new[]
+            AddStrip("Weg", new[] { new Vector2(-half, 0f), new Vector2(half, 0f) }, new[]
                 {
                     roadMaterial, unpavedRoadMaterial ?? roadMaterial, cobblesRoadMaterial ?? roadMaterial, snowRoadMaterial ?? roadMaterial,
-                }, pts,
-                i => (int)SurfaceAt(pts[i].Distance));
-            float gravelFrom = climb != null && climb.gravelVergeAboveTreeLine ? climb.treeLine : float.MaxValue;
-            AddStrip("Berm", verges, new[] { vergeMaterial, bareVergeMaterial ?? vergeMaterial }, pts,
-                i => RealElevation(pts[i].Elevation) > gravelFrom ? 1 : 0);
+                }, pts, i => (int)SurfaceAt(pts[i].Distance));
+            BuildVerges(pts, half);
         }
 
         /// <summary>
-        /// Maakt een strook langs de route. Het profiel bestaat uit paren punten (links, rechts);
-        /// elk paar wordt een eigen band, zodat de berm aan beide kanten in één mesh past.
+        /// Berm aan beide kanten: een randje grind tegen het asfalt, dan de bodem van de plek zelf. De buitenkant duikt
+        /// onder het terrein, zodat er geen kier naast de weg zit.
+        /// </summary>
+        void BuildVerges(IReadOnlyList<RoutePoint> pts, float half)
+        {
+            var blend = GroundLayers.For(this, new TerrainSettings(), seed: 42);
+            float gravelFrom = climb != null && climb.GravelVergeAboveTreeLine ? climb.TreeLine : float.MaxValue;
+            var gravel = new Color(0f, 0f, 1f, 0f);
+            // (afstand uit het midden, hoogteverschil), en hoeveel grind er ligt.
+            var steps = new[]
+            {
+                (offset: half - 0.05f, drop: -0.01f, gravel: 0.5f), (offset: half + 0.3f, drop: -0.04f, gravel: 0.32f),
+                (offset: half + 0.9f, drop: -0.1f, gravel: 0.06f), (offset: half + vergeWidth, drop: -0.2f, gravel: 0f),
+                (offset: half + vergeWidth + 3f, drop: -0.75f, gravel: 0f),
+            };
+            Color Layers(Vector3 position, float stones)
+            {
+                bool bare = RealElevation(position.y) > gravelFrom;
+                return Color.Lerp(GroundLayers.Weights(blend, position, 1f), gravel, bare ? Mathf.Max(stones, 0.8f) : stones);
+            }
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var sink = new MeshSink();
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    var center = new Vector3(pts[i].X, pts[i].Elevation, pts[i].Z);
+                    var outward = RightAt(pts, i) * side;
+                    foreach (var step in steps)
+                    {
+                        var position = center + outward * step.offset + Vector3.up * step.drop;
+                        sink.Vertex(position, Vector3.up, Layers(position, step.gravel));
+                    }
+                }
+                for (int i = 0; i < pts.Count - 1; i++)
+                for (int k = 0; k < steps.Length - 1; k++)
+                {
+                    int a = i * steps.Length + k, b = a + steps.Length;
+                    if (side > 0f) sink.Quad(a, b, b + 1, a + 1);
+                    else sink.Quad(a, a + 1, b + 1, b);
+                }
+                var mesh = _generated.Track(sink.ToMesh(side < 0f ? "Berm links" : "Berm rechts"));
+                _generated.NewRenderer(mesh.name, transform, mesh, vergeMaterial);
+            }
+        }
+
+        /// <summary>
+        /// Maakt een strook langs de route. Het profiel bestaat uit paren punten (links, rechts); elk paar wordt een
+        /// eigen band. UV's in meters: x vanaf het midden, y de afstand langs de route (voor de belijning).
         /// <paramref name="submeshOf"/> kiest per routesegment het materiaal.
         /// </summary>
         void AddStrip(string name, Vector2[] profile, Material[] materials, IReadOnlyList<RoutePoint> pts,
@@ -232,9 +280,7 @@ namespace FietsApp
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
 
-            var go = _generated.NewObject(name, transform, typeof(MeshFilter), typeof(MeshRenderer));
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterials = materials;
+            _generated.NewRenderer(name, transform, mesh, materials);
         }
 
         /// <summary>Rechtervector op punt i, uit de richting tussen buurpunten (vloeiend in bochten).</summary>

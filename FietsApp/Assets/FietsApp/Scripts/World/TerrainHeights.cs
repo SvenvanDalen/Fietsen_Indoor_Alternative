@@ -23,8 +23,10 @@ namespace FietsApp.World
         public float SmoothingRadius = 120f; // hoe ver de routehoogte doorwerkt in het terrein
 
         // Begroeiing
-        public float TreeSpacing = 18f;
+        public float TreeSpacing = 10f;
         public float TreeBand = 350f;        // bomen tot zo ver van de weg
+        public float BushSpacing = 9f;
+        public float BushBand = 90f;         // struiken zie je alleen dichtbij
         public float RockSpacing = 45f;
         public float RockBand = 700f;        // rotsen tot zo ver van de weg
         public float TreeLine = float.MaxValue; // m boven zeeniveau; daarboven kale grond

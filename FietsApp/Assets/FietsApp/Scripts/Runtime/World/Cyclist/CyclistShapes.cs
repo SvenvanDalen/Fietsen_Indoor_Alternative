@@ -34,10 +34,12 @@ namespace FietsApp
         public static CyclistShapeData Make(CyclistGeometry g)
         {
             int slots = (int)CyclistSlot.Count;
-            return new CyclistShapeData
+            var data = new CyclistShapeData
             {
                 Body = Body(g, slots), Frame = Frame(g, slots), Helmet = Helmet(g, slots), Glasses = Glasses(g, slots), Shoe = Shoe(slots),
             };
+            foreach (var part in new[] { data.Body, data.Helmet, data.Glasses, data.Shoe, data.Frame }) SeamSmoother.Smooth(part);
+            return data;
         }
 
         // ---- Lichaam ----
