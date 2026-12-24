@@ -81,7 +81,7 @@ namespace FietsApp
         {
             var kb = Keyboard.current;
             if (kb == null || UiFactory.IsTyping) return;
-            if (kb.mKey.wasPressedThisFrame) { if (IsOpen) Close(); else Open(); }
+            if (kb.mKey.wasPressedThisFrame) Toggle();
             if (!IsOpen) return;
             if (kb.escapeKey.wasPressedThisFrame) Close();
             if (kb.rightArrowKey.wasPressedThisFrame) Page(+1);
@@ -90,6 +90,13 @@ namespace FietsApp
             int onPage = Mathf.Min(PageSize, _shown.Count - _page * PageSize);
             for (int i = 0; i < onPage; i++)
                 if (kb[Key.Digit1 + i].wasPressedThisFrame) Choose(_shown[_page * PageSize + i]);
+        }
+
+        /// <summary>Openen of sluiten: toets M en de knop "Andere klim" rechtsboven.</summary>
+        public void Toggle()
+        {
+            if (IsOpen) Close();
+            else Open();
         }
 
         public void Open()

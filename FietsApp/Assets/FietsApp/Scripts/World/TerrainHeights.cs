@@ -12,6 +12,8 @@ namespace FietsApp.World
         // Rond de weg
         public float RoadDepth = 0.4f;       // terrein ligt zo ver onder het asfalt
         public float ClearWidth = 12f;       // tot hier volgt het terrein de weg exact (weg + berm + speling)
+        public float ClearRoad = 5.5f;       // halve breedte (weg + berm) waar nooit terrein overheen steekt
+        public float ClearDepth = 0.25f;     // zo ver blijft het daar minstens onder de weg
         public float Falloff = 28f;          // overgang van weg naar natuurlijk terrein
 
         // Natuurlijk terrein
@@ -72,6 +74,50 @@ namespace FietsApp.World
 
         /// <summary>Hoogte op een willekeurige plek, bilineair tussen de hoekpunten (begrensd op het raster).</summary>
         public float HeightAt(float x, float z) => Bilinear(_heights, x, z);
+
+        /// <summary>Langs welke diagonaal een cel in twee driehoeken valt; afwisselend, dat geeft een minder streperig patroon.</summary>
+        public static bool DiagonalFromCorner(int x, int z) => ((x + z) & 1) == 0;
+
+        /// <summary>Hoogte van het getekende terrein: op de driehoeken zelf in plaats van bilineair.</summary>
+        public float SurfaceAt(float x, float z)
+        {
+            float fx = Clamp((x - MinX) / CellSize, 0f, CountX - 1.0001f);
+            float fz = Clamp((z - MinZ) / CellSize, 0f, CountZ - 1.0001f);
+            int ix = (int)fx, iz = (int)fz;
+            var (a, b, c) = Weights(ix, iz, fx - ix, fz - iz);
+            return this[a.x, a.z] * a.weight + this[b.x, b.z] * b.weight + this[c.x, c.z] * c.weight;
+        }
+
+        /// <summary>
+        /// Zorgt dat het getekende terrein op deze plek niet boven <paramref name="limit"/> uitkomt. De hoekpunten van
+        /// de driehoek zakken naar verhouding van hun aandeel: zo verandert er zo min mogelijk. Geeft terug of het nodig was.
+        /// </summary>
+        internal bool LowerTo(float x, float z, float limit)
+        {
+            float excess = SurfaceAt(x, z) - limit;
+            if (excess <= 0.001f) return false;
+            float fx = Clamp((x - MinX) / CellSize, 0f, CountX - 1.0001f);
+            float fz = Clamp((z - MinZ) / CellSize, 0f, CountZ - 1.0001f);
+            int ix = (int)fx, iz = (int)fz;
+            var (a, b, c) = Weights(ix, iz, fx - ix, fz - iz);
+            float scale = excess / (a.weight * a.weight + b.weight * b.weight + c.weight * c.weight);
+            this[a.x, a.z] -= a.weight * scale;
+            this[b.x, b.z] -= b.weight * scale;
+            this[c.x, c.z] -= c.weight * scale;
+            return true;
+        }
+
+        /// <summary>De drie hoekpunten van de driehoek onder een plek in cel (ix, iz), met hun aandeel.</summary>
+        static ((int x, int z, float weight), (int x, int z, float weight), (int x, int z, float weight)) Weights(int ix, int iz, float tx, float tz)
+        {
+            if (DiagonalFromCorner(ix, iz))
+                return tz > tx
+                    ? ((ix, iz, 1f - tz), (ix, iz + 1, tz - tx), (ix + 1, iz + 1, tx))
+                    : ((ix, iz, 1f - tx), (ix + 1, iz, tx - tz), (ix + 1, iz + 1, tz));
+            return tx + tz < 1f
+                ? ((ix, iz, 1f - tx - tz), (ix + 1, iz, tx), (ix, iz + 1, tz))
+                : ((ix + 1, iz + 1, tx + tz - 1f), (ix + 1, iz, 1f - tz), (ix, iz + 1, 1f - tx));
+        }
 
         /// <summary>Afstand tot de weg op een willekeurige plek (bilineair, dus benaderd).</summary>
         public float RoadDistanceAt(float x, float z) => Bilinear(_roadDistance, x, z);
@@ -185,6 +231,9 @@ namespace FietsApp.World
                 }
                 grid[ix, iz] = height;
             }
+
+            // Stap 4: waar de weg vlak langs een hoger stuk van zichzelf loopt, zakt de grond onder het lage stuk.
+            new RoadClearance(route, s.ClearRoad).Carve(grid, s.ClearDepth);
             return grid;
         }
 
