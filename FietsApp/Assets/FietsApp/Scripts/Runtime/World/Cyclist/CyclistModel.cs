@@ -15,6 +15,8 @@ namespace FietsApp
     {
         [Tooltip("Materiaal waarvan de kleuren afgeleid worden (URP Lit).")]
         [SerializeField] Material baseMaterial;
+        [Tooltip("Materiaal voor kleding en huid (shader FietsApp/Renner).")]
+        [SerializeField] Material bodyMaterial;
 
         /// <summary>Snelheid in m/s; draait de wielen.</summary>
         public float SpeedMs { get; set; }
@@ -30,7 +32,7 @@ namespace FietsApp
 
         public CyclistGeometry Geometry { get; private set; }
 
-        Transform _model, _crank, _frontWheel, _rearWheel;
+        Transform _model, _crank, _frontWheel, _rearWheel, _torso, _helmet, _glasses;
         readonly Transform[] _thigh = new Transform[2], _shin = new Transform[2], _foot = new Transform[2], _pedal = new Transform[2];
         readonly List<Material> _materials = new List<Material>();
         readonly List<Mesh> _meshes = new List<Mesh>();
@@ -87,8 +89,8 @@ namespace FietsApp
             _rearWheel = Part("Achterwiel", _model, g.RearAxle, k => BuildWheel(k, rear: true));
             _frontWheel = Part("Voorwiel", _model, g.FrontAxle, k => BuildWheel(k, rear: false));
             _crank = Part("Crankstel", _model, g.BottomBracket, BuildCrank);
-            Shaped("Helm", _model, data.Helmet);
-            Shaped("Bril", _model, data.Glasses);
+            _helmet = Shaped("Helm", _model, data.Helmet);
+            _glasses = Shaped("Bril", _model, data.Glasses);
             for (int side = 0; side < 2; side++)
             {
                 float sign = side == 0 ? 1f : -1f;
@@ -106,7 +108,7 @@ namespace FietsApp
         void BuildSkin(MeshData body)
         {
             var g = Geometry;
-            var torso = new GameObject("Romp").transform;
+            var torso = _torso = new GameObject("Romp").transform;
             torso.SetParent(_model, false);
             for (int side = 0; side < 2; side++)
             {
@@ -155,10 +157,13 @@ namespace FietsApp
             var g = Geometry;
             _crank.localRotation = Quaternion.Euler(_crankAngle * Mathf.Rad2Deg, 0f, 0f);
             _rearWheel.localRotation = _frontWheel.localRotation = Quaternion.Euler(_wheelAngle, 0f, 0f);
+            var sway = g.Sway(_crankAngle);
+            foreach (var part in new[] { _torso, _helmet, _glasses }) part.SetLocalPositionAndRotation(sway.position, sway.rotation);
             for (int side = 0; side < 2; side++)
             {
                 bool right = side == 0;
-                var (hip, knee, ankle, pitch) = g.Leg(_crankAngle, right);
+                var seat = right ? g.HipRight : CyclistGeometry.Mirror(g.HipRight);
+                var (hip, knee, ankle, pitch) = g.Leg(_crankAngle, right, sway.position + sway.rotation * seat);
                 Aim(_thigh[side], hip, knee);
                 Aim(_shin[side], knee, ankle);
                 var footRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -313,18 +318,31 @@ namespace FietsApp
                 _materials.Add(m);
                 return m;
             }
+            // Kleding en huid: vouwen en weefsel of huidtextuur, vast aan het lichaam.
+            Material Body(string name, Color color, float smoothness, float folds, float weave, float skin = 0f)
+            {
+                if (bodyMaterial == null) return M(name, color, smoothness);
+                var m = new Material(bodyMaterial) { name = name };
+                m.SetColor("_BaseColor", color);
+                m.SetFloat("_Smoothness", smoothness);
+                m.SetFloat("_Folds", folds);
+                m.SetFloat("_Weave", weave);
+                m.SetFloat("_Skin", skin);
+                _materials.Add(m);
+                return m;
+            }
             slots[F] = M("Frame", Hex(avatar.FrameColor), 0.75f, classic ? 0.3f : 0.1f);
             slots[Metal] = M("Metaal", new Color(0.72f, 0.73f, 0.75f), 0.75f, 0.9f);
             slots[Black] = M("Zwart", new Color(0.035f, 0.035f, 0.04f), 0.35f);
             slots[TyreSlot] = M("Zijwand", new Color(0.55f, 0.4f, 0.24f), 0.2f);
             slots[RimSlot] = classic ? slots[Metal] : M("Carbon", new Color(0.05f, 0.05f, 0.055f), 0.7f, 0.2f);
-            slots[Jersey] = M("Shirt", Hex(avatar.JerseyColor), 0.3f);
-            slots[Accent] = M("Accent", Hex(avatar.AccentColor), 0.35f);
-            slots[Shorts] = M("Broek", new Color(0.03f, 0.03f, 0.035f), 0.35f);
-            slots[Skin] = M("Huid", Hex(avatar.SkinColor), 0.35f);
+            slots[Jersey] = Body("Shirt", Hex(avatar.JerseyColor), 0.28f, folds: 1f, weave: 1f);
+            slots[Accent] = Body("Accent", Hex(avatar.AccentColor), 0.28f, folds: 1f, weave: 1f);
+            slots[Shorts] = Body("Broek", new Color(0.03f, 0.03f, 0.035f), 0.4f, folds: 0.45f, weave: 0.7f);
+            slots[Skin] = Body("Huid", Hex(avatar.SkinColor), 0.42f, folds: 0f, weave: 0f, skin: 1f);
             slots[Helmet] = M("Helm", Hex(avatar.HelmetColor), 0.7f);
             slots[Shoe] = M("Schoen", new Color(0.93f, 0.93f, 0.94f), 0.5f);
-            slots[Sock] = M("Sok", new Color(0.96f, 0.96f, 0.96f), 0.15f);
+            slots[Sock] = Body("Sok", new Color(0.9f, 0.9f, 0.9f), 0.12f, folds: 0.4f, weave: 1.5f);
             slots[Lens] = M("Glas", new Color(0.05f, 0.06f, 0.1f), 0.95f, 0.7f);
             slots[Bottle] = M("Bidon", Hex(avatar.AccentColor), 0.4f);
             slots[Hair] = M("Haar", new Color(0.13f, 0.09f, 0.06f), 0.25f);

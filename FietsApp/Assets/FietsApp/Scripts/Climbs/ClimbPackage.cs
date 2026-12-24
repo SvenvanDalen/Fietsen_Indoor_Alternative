@@ -25,13 +25,13 @@ namespace FietsApp.Climbs
     }
 
     /// <summary>
-    /// Leest een klimpakket (story 4.15): een zip met <c>klim.json</c>, de GPX en eventueel het landschap, gemaakt door
+    /// Leest een klimpakket (story 4.15): een zip met <c>klim.json</c>, de GPX en eventueel het landschap en de horizon, gemaakt door
     /// <c>tools/climb_package.py</c>. Zie daar voor de indeling.
     /// </summary>
     public static class ClimbPackage
     {
         /// <summary>Het nieuwste formaat dat deze app kent; samen ophogen met FORMAT in tools/climb_package.py.</summary>
-        public const int Format = 1;
+        public const int Format = 2;
 
         /// <summary>Extensie van een pakket; .bytes zodat Unity het als TextAsset meeneemt.</summary>
         public const string Extension = ".klim.bytes";
@@ -101,6 +101,8 @@ namespace FietsApp.Climbs
             climb.Gpx = Text(zip, route) ?? throw new ClimbPackageException(route + " ontbreekt");
             string terrain = Json.GetString(info, "terrain");
             if (terrain != null) climb.Terrain = Bytes(zip, terrain) ?? throw new ClimbPackageException(terrain + " ontbreekt");
+            string horizon = Json.GetString(info, "horizon"); // sinds formaat 2
+            if (horizon != null) climb.Horizon = Bytes(zip, horizon) ?? throw new ClimbPackageException(horizon + " ontbreekt");
             return climb;
         }
 

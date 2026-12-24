@@ -135,6 +135,24 @@ namespace FietsApp.Tests
         }
 
         [Test]
+        public void ConifersTakeOverHigherInTheForest()
+        {
+            // Bos vanaf 0 m: vlak erboven gemengd, 450 m hoger alleen nog naaldbomen.
+            var route = new RouteBuilder().Straight(12000f, 6f).Build(); // tot 720 m
+            var settings = new TerrainSettings { Margin = 100f, ForestFrom = 0f, TreeLineVariation = 0f };
+            var trees = Scatter.Place(route, TerrainHeights.Generate(route, settings), settings).FindAll(i => i.Kind == ScatterKind.Tree);
+            bool Conifer(ScatterItem i) => i.Species == TreeSpecies.Fir || i.Species == TreeSpecies.SlenderFir;
+
+            var low = trees.FindAll(i => i.Y > 10f && i.Y < 60f);
+            var high = trees.FindAll(i => i.Y > 460f);
+
+            Assert.That(low.Count, Is.GreaterThan(100));
+            Assert.That(high.Count, Is.GreaterThan(100));
+            Assert.That(low.FindAll(Conifer).Count / (float)low.Count, Is.InRange(0.2f, 0.6f));
+            Assert.That(high.TrueForAll(Conifer), Is.True);
+        }
+
+        [Test]
         public void ItemsStandOnTheTerrain()
         {
             foreach (var item in Scatter.Place(Route, Grid, Settings))

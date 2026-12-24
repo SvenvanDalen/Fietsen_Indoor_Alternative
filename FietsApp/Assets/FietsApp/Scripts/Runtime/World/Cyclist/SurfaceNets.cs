@@ -21,6 +21,7 @@ namespace FietsApp
             if (Vertices.Length > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.vertices = Vertices;
             mesh.normals = Normals;
+            mesh.SetUVs(0, Vertices); // plek op het lichaam in rust: daar hangt de stof aan vast (shader FietsApp/Renner)
             mesh.subMeshCount = Triangles.Length;
             for (int i = 0; i < Triangles.Length; i++) mesh.SetTriangles(Triangles[i], i, false);
             if (Weights != null) mesh.boneWeights = Weights;

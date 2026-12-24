@@ -17,7 +17,7 @@ RenderSettings:
   m_Fog: 1
   m_FogColor: {r: 0.72, g: 0.79, b: 0.87, a: 1}
   m_FogMode: 2
-  m_FogDensity: 0.00028
+  m_FogDensity: 0.00009
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
@@ -225,7 +225,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.3
-  far clip plane: 3000
+  far clip plane: 30000
   field of view: 65
   orthographic: 0
   orthographic size: 5
@@ -1150,8 +1150,7 @@ MonoBehaviour:
   unpavedRoadMaterial: {fileID: 2100000, guid: 2e6f8007637125c418edc5a664931230, type: 2}
   cobblesRoadMaterial: {fileID: 2100000, guid: da7e513cc14c0c54aa40c453fcb31523, type: 2}
   snowRoadMaterial: {fileID: 2100000, guid: 37bd700f35b92e84ea81a9597fe0ca6e, type: 2}
-  vergeMaterial: {fileID: 2100000, guid: 1dac1084efd53ec40bac53331cbe36ba, type: 2}
-  bareVergeMaterial: {fileID: 2100000, guid: d2713d57375d58549a8b79c61ec2d47a, type: 2}
+  vergeMaterial: {fileID: 2100000, guid: 8882b3e20fb280141bd52239cad68ac9, type: 2}
   roadWidth: 6
   vergeWidth: 2.5
   climbId: MontVentoux_Bedoin
@@ -1185,9 +1184,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FietsApp.Runtime::FietsApp.TerrainView
   routeView: {fileID: 1397060718}
   terrainMaterial: {fileID: 2100000, guid: 8882b3e20fb280141bd52239cad68ac9, type: 2}
-  trunkMaterial: {fileID: 2100000, guid: 9a6c0a435b374504a91bd8cf5e68f78a, type: 2}
-  leavesMaterial: {fileID: 2100000, guid: 3b901b215139b24498d587b1f3df0f80, type: 2}
-  stoneMaterial: {fileID: 2100000, guid: aff483c4dd7c9184dbd1ede8ea43187a, type: 2}
+  treeMaterial: {fileID: 2100000, guid: 1e17da5cc9b68f346ba3ba0b70a5dfef, type: 2}
+  treeImpostorMaterial: {fileID: 2100000, guid: 62ddfa12f2e247b4b93636393b634eaf, type: 2}
+  stoneMaterial: {fileID: 2100000, guid: 9e1f7424a7b8d06429180add0722c7f4, type: 2}
+  paleStoneMaterial: {fileID: 2100000, guid: a45e40d029f716645af1c1f8c622aeba, type: 2}
+  guardrailMaterial: {fileID: 2100000, guid: 0815571994e0f234196c7dba5d004186, type: 2}
   seed: 42
 --- !u!114 &1397060721
 MonoBehaviour:
@@ -1342,6 +1343,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FietsApp.Runtime::FietsApp.CyclistModel
   baseMaterial: {fileID: 2100000, guid: cceb1266cec439c4aa21bc52187c2472, type: 2}
+  bodyMaterial: {fileID: 2100000, guid: ca11a7bf21cb62c459b85a3469e1c387, type: 2}
 --- !u!1 &1766849015
 GameObject:
   m_ObjectHideFlags: 0

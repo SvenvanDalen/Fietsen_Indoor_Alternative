@@ -53,6 +53,8 @@ namespace FietsApp.Climbs
         public string Gpx;
         /// <summary>Echt landschap rond de klim (tools/terrain_from_tiles.py), of null: dan verzonnen heuvels.</summary>
         public byte[] Terrain;
+        /// <summary>De bergen tot 25 km rond de klim, grof (zelfde formaat), of null: dan verzonnen bergen.</summary>
+        public byte[] Horizon;
 
         /// <summary>De ondergrond op <paramref name="distance"/> m van de voet.</summary>
         public Surface SurfaceAt(float distance) => World.Surfaces.At(Surfaces, distance);

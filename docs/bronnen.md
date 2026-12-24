@@ -81,6 +81,8 @@ python tools/route_from_osm.py --filter '["name"~"Colle delle Finestre|^Via Mean
 python tools/terrain_from_tiles.py --gpx FietsApp/Assets/FietsApp/Routes/Finestre_Susa.gpx --out FietsApp/Assets/FietsApp/Routes/Finestre_Susa.terrain.bytes
 ```
 
+De bergen aan de horizon (`horizon.bytes` in elk pakket) komen uit dezelfde Terrain Tiles, maar grof: zoom 9, tot 25 km rond de weg, een punt per 250 m. Alleen die opnieuw maken: `python tools/build_climbs.py --horizons`.
+
 Alpe d'Huez loopt hier van het begin van de D 211 tot het dorp (12,9 km, 723 → 1791 m). De bekende 13,8 km eindigt bij de Tour-finish, via straten van het skidorp die geen D 211 heten.
 
 De Colle delle Finestre heeft geen doorlopend wegnummer in OSM (alleen het stuk bij de top heet SP172); daarom selecteert `--filter` op straatnaam en voegt `--way` het naamloze verbindingsstuk toe. Het onverharde stuk (in OSM `surface=compacted`) begint 10,48 km na de start, op 1457 m; dat staat als `unpavedFrom` in `Finestre_Susa.asset`.
@@ -91,6 +93,7 @@ De Colle delle Finestre heeft geen doorlopend wegnummer in OSM (alleen het stuk 
 - **SRTM** (NASA/USGS): publiek domein. Opgehaald via de gratis OpenTopoData-API (max. 100 punten per verzoek, 1 per seconde, 1000 per dag).
 - **Terrain Tiles** (AWS Open Data, oorspronkelijk Mapzen/Tilezen): samengesteld uit o.a. SRTM, GMTED en EU-DEM. Naamsvermelding volgens de Tilezen-richtlijnen; voor Europa onder meer "Produced using Copernicus data and information funded by the European Union – EU-DEM layers".
 - **ambientCG** (ambientcg.com): CC0, geen naamsvermelding nodig. Texturen (1K, kleur en OpenGL-normal map) in `Assets/FietsApp/Textures/`: Grass004 (gras), Rock030 (rots), Gravel023 (kalksteen boven de boomgrens, ook berm en grindweg), Ground037 (bosbodem), Asphalt033 (asfalt).
+- **Poly Haven** (polyhaven.com): CC0, geen naamsvermelding nodig. Uit de modellen Fir Tree 01 (`fir_tree_01`) en Tree Small 02 (`tree_small_02`) komen de takken, bladtrossen en schors in `Assets/FietsApp/Textures/Bomen/`; de modellen zelf zitten niet in de app. Opnieuw maken: `tools/tree_textures.py` en `tools/tree_atlas.py` (Blender), daarna in Unity het menu FietsApp > Plaatjes van verre bomen maken.
 
 ## Bewust niet gebruikt
 

@@ -89,9 +89,12 @@ namespace FietsApp
         public const float RestCrank = Mathf.PI / 2f;
 
         /// <summary>Heup, knie en enkel van één been bij een crankhoek, en de kanteling van de voet.</summary>
-        public (Vector3 hip, Vector3 knee, Vector3 ankle, float pitch) Leg(float angleRadians, bool right)
+        public (Vector3 hip, Vector3 knee, Vector3 ankle, float pitch) Leg(float angleRadians, bool right) =>
+            Leg(angleRadians, right, right ? HipRight : Mirror(HipRight));
+
+        /// <summary>Hetzelfde met de heup op een andere plek, voor een bekken dat meebeweegt.</summary>
+        public (Vector3 hip, Vector3 knee, Vector3 ankle, float pitch) Leg(float angleRadians, bool right, Vector3 hip)
         {
-            var hip = right ? HipRight : Mirror(HipRight);
             var (ankle, pitch) = Ankle(angleRadians, right);
             // Knie naar voren en een fractie naar buiten.
             var knee = Joint(hip, ankle, Thigh, Shin, new Vector3(right ? 0.12f : -0.12f, 0.2f, 1f));
@@ -105,6 +108,18 @@ namespace FietsApp
             var hand = (right ? HoodRight : Mirror(HoodRight)) + new Vector3(0f, 0.03f, -0.005f);
             var elbow = Joint(shoulder, hand, UpperArm, Forearm, new Vector3(right ? 0.25f : -0.25f, -0.6f, -0.3f));
             return (shoulder, elbow, hand);
+        }
+
+        /// <summary>
+        /// Beweging van het bovenlichaam bij het trappen: om de handen op het stuur wiegt het bekken een paar millimeter
+        /// naar de kant van het pedaal dat omlaag gaat.
+        /// </summary>
+        public Pose Sway(float angleRadians)
+        {
+            var hands = new Vector3(0f, HoodRight.y, HoodRight.z);
+            float push = Mathf.Sin(angleRadians); // 1 = rechterbeen duwt
+            var turn = Quaternion.Euler(0.35f * Mathf.Cos(2f * angleRadians), -0.8f * push, -1.3f * push);
+            return new Pose(hands - turn * hands, turn);
         }
 
         public static Vector3 Mirror(Vector3 v) => new Vector3(-v.x, v.y, v.z);
