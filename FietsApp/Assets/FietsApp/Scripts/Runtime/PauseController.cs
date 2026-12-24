@@ -8,7 +8,7 @@ namespace FietsApp
     /// Pauzeren (story 6.4): P, de Pauze-toets of de knop rechtsboven zet de rit stil en weer door. Tijdens de pauze
     /// tellen tijd en afstand niet, loopt een workout of FTP-test niet verder, en geeft de trainer geen weerstand.
     /// Opslaan (O, of de knop eronder) bewaart de rit tot hier, zodat hij meteen op Strava komt; daarna neemt de app
-    /// verder op als een nieuwe rit.
+    /// verder op als een nieuwe rit. Onder die knoppen staat ook Andere klim (M), dat het ritmenu opent of sluit.
     /// </summary>
     public sealed class PauseController : MonoBehaviour
     {
@@ -19,6 +19,7 @@ namespace FietsApp
         GameObject _overlay;
         Text _details;
         Text _buttonLabel;
+        Text _menuLabel;
 
         public bool IsPaused => ride != null && ride.IsHeldBy(this);
 
@@ -50,6 +51,7 @@ namespace FietsApp
             if (kb != null && (kb.pKey.wasPressedThisFrame || kb.pauseKey.wasPressedThisFrame)) Toggle();
             if (kb != null && kb.oKey.wasPressedThisFrame) SaveRide();
             if (IsPaused) Refresh();
+            if (_menuLabel != null) _menuLabel.text = rideMenu.IsOpen ? "Sluiten (M)" : "Andere klim (M)";
         }
 
         /// <summary>Pauzeren of verder rijden.</summary>
@@ -83,10 +85,15 @@ namespace FietsApp
             corner.SetParent(canvas, false);
             corner.anchorMin = corner.anchorMax = corner.pivot = new Vector2(1f, 1f);
             corner.anchoredPosition = new Vector2(-24f, -24f);
-            corner.sizeDelta = new Vector2(150f, 100f);
+            corner.sizeDelta = new Vector2(150f, 152f);
             corner.gameObject.AddComponent<ScreenFit>(); // groter op een telefoon (story 14.2)
             (_, _buttonLabel) = UiFactory.Button(corner, "Pauzeknop", Vector2.zero, 150f, 44f, Toggle);
             UiFactory.Button(corner, "Opslaanknop", new Vector2(0f, -54f), 150f, 44f, SaveRide).label.text = "Opslaan (O)";
+            if (rideMenu != null)
+            {
+                (_, _menuLabel) = UiFactory.Button(corner, "Klimknop", new Vector2(0f, -108f), 150f, 44f, rideMenu.Toggle);
+                _menuLabel.text = "Andere klim (M)";
+            }
 
             var panel = UiFactory.Panel(canvas, "Gepauzeerd", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 210f));
             _overlay = panel.gameObject;
