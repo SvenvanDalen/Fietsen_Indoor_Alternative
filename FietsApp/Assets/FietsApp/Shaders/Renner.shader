@@ -9,6 +9,11 @@ Shader "FietsApp/Renner"
         _Folds("Vouwen", Range(0, 2)) = 1
         _Weave("Weefsel", Range(0, 2)) = 1
         _Skin("Huid", Range(0, 1)) = 0
+        _Kit("Naden, rits en zakken", Range(0, 1)) = 0
+        _SpineStart("Onderkant rug, lengte in w", Vector) = (0, 1.1, -0.27, 0.53)
+        _SpineUp("Richting van de rug", Vector) = (0, 0.49, 0.87, 0)
+        _SpineBack("Richting naar de rugkant", Vector) = (0, 0.87, -0.49, 0)
+        _HeadCenter("Midden van het hoofd", Vector) = (0, 1.46, 0.3, 0)
     }
 
     SubShader
@@ -20,7 +25,8 @@ Shader "FietsApp/Renner"
 
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
-            half _Smoothness, _Folds, _Weave, _Skin;
+            half _Smoothness, _Folds, _Weave, _Skin, _Kit;
+            float4 _SpineStart, _SpineUp, _SpineBack, _HeadCenter;
         CBUFFER_END
         ENDHLSL
 
@@ -75,28 +81,55 @@ Shader "FietsApp/Renner"
                             lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z);
             }
 
+            // Lijn van halve breedte w rond d = 0, met een rand van een pixel (1 op de lijn).
+            float Line(float d, float w, float pixel) { return 1.0 - smoothstep(w, w + max(pixel, 0.0006), abs(d)); }
+
+            // Stiksels van het tenue op romp en heupen: rits, zakken, zoom, zijnaden en de naad van de broek.
+            // x: hoe sterk er een naad is, y: ribbels van rits en elastiek.
+            float2 Seams(float3 p, float pixel)
+            {
+                float3 r = p - _SpineStart.xyz;
+                float f = dot(r, _SpineUp.xyz) / _SpineStart.w, back = dot(r, _SpineBack.xyz), x = abs(r.x);
+                float body = step(x, 0.15) * step(-0.25, f) * step(f, 0.99), jersey = step(0.1, f);
+                float zip = Line(r.x, 0.0035, pixel) * step(back, 0.0) * jersey;
+                float pocket = step(0.03, back) * jersey;
+                float opening = pocket * Line(f - 0.335 + x * 0.12, 0.003, pixel / _SpineStart.w) * step(x, 0.1);
+                float sides = pocket * step(f, 0.335 - x * 0.12) * (Line(x - 0.034, 0.0012, pixel) + Line(x - 0.1, 0.0012, pixel));
+                float hem = jersey * Line(f - 0.135, 0.002, pixel / _SpineStart.w);
+                float panel = step(0.14, f) * step(f, 0.72) * Line(back - 0.004, 0.0012, pixel) * step(0.05, x);
+                float bib = (1.0 - jersey) * (Line(r.x, 0.0012, pixel) + Line(x - 0.062, 0.0012, pixel)) * step(0.0, back);
+                float elastic = jersey * step(f, 0.135) * (0.5 + 0.5 * sin(r.x * 1800.0));
+                float teeth = zip * (0.5 + 0.5 * sin(f * _SpineStart.w * 2600.0));
+                return body * float2(saturate(zip + opening + sides + hem + panel + bib), (elastic + teeth) * saturate(1.5 - pixel * 700.0));
+            }
+
             // Hoogte (m) van de stof boven het gladde lichaam.
-            float Relief(float3 p, float detail)
+            float Relief(float3 p, float detail, float pixel)
             {
                 // Vouwen lopen dwars om het lijf: smal in de lengte, breed opzij.
                 float warp = Noise3(p * 9.0) * 1.4;
-                float fold = 1.0 - abs(2.0 * Noise3(float3(p.x * 7.0, p.y * 24.0 + warp, p.z * 20.0 - warp)) - 1.0);
-                float height = fold * fold * 0.0022 * _Folds;
+                float fold = 2.0 * Noise3(float3(p.x * 7.0, p.y * 24.0 + warp, p.z * 20.0 - warp)) - 1.0;
+                float height = exp(-5.0 * fold * fold) * 0.0022 * _Folds; // ronde rug, geen scherpe knik
                 float3 q = p * 1100.0; // ribbeltje van een millimeter of drie
                 height += (sin(q.x + q.z) * sin(q.y * 1.1)) * 0.00006 * _Weave * detail;
-                height += (Noise3(p * 420.0) - 0.5) * 0.00022 * _Skin * detail;
+                height += (Noise3(p * 420.0) - 0.5) * 0.0001 * _Skin * detail;
+                if (_Kit > 0.0)
+                {
+                    float2 seams = Seams(p, pixel);
+                    height += (seams.y * 0.0003 - seams.x * 0.0008) * _Kit;
+                }
                 return height;
             }
 
             // Buigt de normaal naar het reliëf. De richting komt uit de ruststand; dat een been intussen gedraaid is,
             // zie je aan zulke kleine oneffenheden niet. (Verschillen tussen buurpixels geven spikkels, want de
             // driehoeken zijn niet veel groter dan een pixel.)
-            float3 Bump(float3 rest, float3 normalWS, float detail)
+            float3 Bump(float3 rest, float3 normalWS, float detail, float pixel)
             {
                 const float e = 0.0008;
-                float here = Relief(rest, detail);
-                float3 slope = float3(Relief(rest + float3(e, 0, 0), detail), Relief(rest + float3(0, e, 0), detail),
-                    Relief(rest + float3(0, 0, e), detail)) - here;
+                float here = Relief(rest, detail, pixel);
+                float3 slope = float3(Relief(rest + float3(e, 0, 0), detail, pixel), Relief(rest + float3(0, e, 0), detail, pixel),
+                    Relief(rest + float3(0, 0, e), detail, pixel)) - here;
                 slope = TransformObjectToWorldDir(slope / e, false);
                 return normalize(normalWS - (slope - normalWS * dot(slope, normalWS)));
             }
@@ -107,11 +140,26 @@ Shader "FietsApp/Renner"
                 float distance = length(GetCameraPositionWS() - input.positionWS);
                 float detail = saturate(1.5 - distance / 3.0); // het weefsel is alleen van dichtbij te zien
                 float3 smoothNormal = normalize(input.normalWS);
-                float3 normalWS = Bump(input.rest, smoothNormal, detail);
+                float pixel = length(fwidth(input.rest)) * 0.7;
+                float3 normalWS = Bump(input.rest, smoothNormal, detail, pixel);
 
                 half3 albedo = _BaseColor.rgb;
                 float blotch = Noise3(input.rest * 26.0) * 0.6 + Noise3(input.rest * 75.0) * 0.4;
                 albedo *= lerp(1.0, lerp(half3(0.9, 0.84, 0.82), half3(1.06, 1.04, 1.02), blotch), _Skin);
+                if (_Kit > 0.0) albedo *= 1.0 - 0.45 * _Kit * Seams(input.rest, pixel).x;
+                if (_Skin > 0.0)
+                {
+                    // Gezicht: rodere lippen, neus en wangen van de inspanning, en een baardschaduw langs kaak en bovenlip.
+                    float3 h = input.rest - _HeadCenter.xyz;
+                    float lips = 1.0 - smoothstep(0.7, 1.1, length((h - float3(0.0, -0.057, 0.093)) / float3(0.022, 0.0105, 0.012)));
+                    float cheek = 1.0 - smoothstep(0.2, 1.0, length((float3(abs(h.x), h.yz) - float3(0.042, -0.024, 0.07)) / 0.034));
+                    float nose = 1.0 - smoothstep(0.3, 1.0, length((h - float3(0.0, -0.026, 0.106)) / 0.02));
+                    float beard = smoothstep(0.1, 0.13, length(h)) * smoothstep(-0.03, -0.05, h.y) * smoothstep(-0.125, -0.1, h.y) * smoothstep(-0.01, 0.02, h.z);
+                    beard = saturate(beard + smoothstep(1.3, 0.8, length((h - float3(0.0, -0.046, 0.094)) / float3(0.024, 0.008, 0.02))));
+                    albedo *= lerp(half3(1, 1, 1), half3(0.8, 0.77, 0.77), beard * (0.65 + 0.35 * Noise3(input.rest * 900.0)) * (1.0 - lips));
+                    albedo *= lerp(half3(1, 1, 1), half3(1.02, 0.8, 0.78), saturate(cheek * 0.6 + nose * 0.5));
+                    albedo *= lerp(half3(1, 1, 1), half3(0.86, 0.55, 0.54), lips);
+                }
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;

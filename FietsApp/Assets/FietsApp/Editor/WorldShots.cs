@@ -30,7 +30,7 @@ namespace FietsApp.Editor
             }
         }
 
-        /// <summary>De renner van dichtbij: schuin achter, opzij en schuin voor, op <paramref name="fraction"/> van de route.</summary>
+        /// <summary>De renner van dichtbij: schuin achter, opzij en schuin voor; dan het hoofd en de rug, en staand op de pedalen. Op <paramref name="fraction"/> van de route.</summary>
         public static void CaptureRider(string folder, string prefix, float fraction = 0.15f, int width = 1600, int height = 900)
         {
             var route = Object.FindAnyObjectByType<RouteView>().Route;
@@ -43,6 +43,28 @@ namespace FietsApp.Editor
             {
                 var eye = target + Quaternion.Euler(0f, angles[i], 0f) * forward * 2.4f + Vector3.up * 0.35f;
                 shot.Take($"{prefix}{i}.png", eye, Quaternion.LookRotation(target - eye));
+            }
+
+            void Detail(string name, float angle, float height, float distance, float up)
+            {
+                var focus = position + Vector3.up * height;
+                var eye = focus + Quaternion.Euler(0f, angle, 0f) * forward * distance + Vector3.up * up;
+                shot.Take($"{prefix}{name}.png", eye, Quaternion.LookRotation(focus - eye));
+            }
+            Detail("hoofd", 40f, 1.4f, 0.9f, 0.05f);
+            Detail("gezicht", 20f, 1.45f, 0.6f, 0f);
+            Detail("helm", 150f, 1.5f, 0.7f, 0.3f);
+            Detail("rug", 160f, 1.15f, 1.3f, 0.6f);
+            Detail("fiets", 95f, 0.42f, 1.3f, 0.15f);
+            shot.StandUp();
+            Detail("staand_opzij", 90f, 0.9f, 2.4f, 0.2f);
+            Detail("staand_achter", 165f, 0.9f, 2.4f, 0.5f);
+            Detail("staand_voor", 20f, 0.9f, 2.4f, 0.2f);
+            foreach (BikeKind kind in Enum.GetValues(typeof(BikeKind)))
+            {
+                shot.Ride(new AvatarSettings { bike = (int)kind });
+                shot.PlaceRider(position, forward);
+                Detail($"fiets_{kind}", 80f, 0.75f, 2f, 0.2f);
             }
         }
 
@@ -71,14 +93,29 @@ namespace FietsApp.Editor
                 _camera.transform.GetPositionAndRotation(out _oldPosition, out _oldRotation);
                 _target = new RenderTexture(width, height, 24);
                 _image = new Texture2D(width, height, TextureFormat.RGB24, false);
-                if (_rider != null && !Application.isPlaying) _rider.Build(new AvatarSettings());
+                if (!Application.isPlaying) Ride(new AvatarSettings());
+            }
+
+            /// <summary>Bouwt de renner in dit uiterlijk.</summary>
+            public void Ride(AvatarSettings avatar)
+            {
+                if (_rider == null) return;
+                _rider.Build(avatar);
+                // Anders wordt de huid maar één keer per frame vervormd, ook als de houding tussen twee opnames verandert.
+                foreach (var skin in _rider.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.forceMatrixRecalculationPerRender = true;
             }
 
             public void PlaceRider(Vector3 position, Vector3 forward)
             {
                 if (_rider == null) return;
                 _rider.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+                _rider.ShowStanding(0f);
                 _rider.ShowCrank(1.1f);
+            }
+
+            public void StandUp()
+            {
+                if (_rider != null) _rider.ShowStanding(1f);
             }
 
             public void Take(string file, Vector3 position, Quaternion rotation)

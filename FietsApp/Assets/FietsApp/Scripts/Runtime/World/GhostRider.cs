@@ -83,6 +83,7 @@ namespace FietsApp
             float speed = _lastGhostDistance >= 0f && Time.deltaTime > 0f ? (ghostDistance - _lastGhostDistance) / Time.deltaTime : 0f;
             _lastGhostDistance = ghostDistance;
             _ghost.SpeedMs = Mathf.Max(0f, speed);
+            _ghost.GradePercent = here.GradePercent;
             _ghost.CadenceRpm = speed > 0.5f && ride.isActiveAndEnabled ? 85f : 0f;
 
             // Verschil: hoe lang geleden de ghost op mijn plek was (positief = ik lig achter).

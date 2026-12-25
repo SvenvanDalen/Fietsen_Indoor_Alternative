@@ -525,25 +525,26 @@ namespace FietsApp
             public void Execute(int v)
             {
                 var p = Positions[v];
-                // Kleinste afstand per bot (hooguit acht botten).
+                // Kleinste afstand per bot (hooguit twaalf botten).
                 var d0 = new float4(1e9f);
                 var d1 = new float4(1e9f);
+                var d2 = new float4(1e9f);
                 for (int i = 0; i < Prims.Length; i++)
                 {
                     var prim = Prims[i];
-                    if (prim.Subtract != 0 || prim.Bone >= Bones || prim.Bone >= 8) continue;
-                    float current = prim.Bone < 4 ? d0[prim.Bone] : d1[prim.Bone - 4];
+                    if (prim.Subtract != 0 || prim.Bone >= Bones || prim.Bone >= 12) continue;
+                    float current = prim.Bone < 4 ? d0[prim.Bone] : prim.Bone < 8 ? d1[prim.Bone - 4] : d2[prim.Bone - 8];
                     if (SdfMath.BoxDistance(p, prim.Min, prim.Max) >= current) continue;
                     float d = SdfMath.Single(prim, p);
                     if (d >= current) continue;
-                    if (prim.Bone < 4) d0[prim.Bone] = d; else d1[prim.Bone - 4] = d;
+                    if (prim.Bone < 4) d0[prim.Bone] = d; else if (prim.Bone < 8) d1[prim.Bone - 4] = d; else d2[prim.Bone - 8] = d;
                 }
-                float nearest = math.min(math.cmin(d0), math.cmin(d1));
+                float nearest = math.min(math.min(math.cmin(d0), math.cmin(d1)), math.cmin(d2));
                 int first = -1, second = -1;
                 float w1 = 0f, w2 = 0f;
-                for (int b = 0; b < Bones && b < 8; b++)
+                for (int b = 0; b < Bones && b < 12; b++)
                 {
-                    float w = math.exp(-((b < 4 ? d0[b] : d1[b - 4]) - nearest) / Falloff);
+                    float w = math.exp(-((b < 4 ? d0[b] : b < 8 ? d1[b - 4] : d2[b - 8]) - nearest) / Falloff);
                     if (w > w1) { second = first; w2 = w1; first = b; w1 = w; }
                     else if (w > w2) { second = b; w2 = w; }
                 }

@@ -7,8 +7,8 @@ namespace FietsApp
     /// <summary>
     /// De renner op zijn fiets (story 7.3). Lichaam, helm, schoenen en frame zijn vloeiend gebeeldhouwd
     /// (<see cref="CyclistShapes"/>); wielen met spaken, crankstel en pedalen zijn losse draaiende delen. Het lichaam is
-    /// één huid op vijf botten: de benen trappen mee met de cadans (de knie volgt uit dij- en scheenlengte) en buigen
-    /// zonder naden. De wielen draaien met de snelheid. Uiterlijk en fiets komen uit het profiel
+    /// één huid op elf botten: de benen trappen mee met de cadans (de knie volgt uit dij- en scheenlengte), de handen
+    /// blijven op het stuur terwijl de romp beweegt, en op steile stukken gaat hij staan (<see cref="StandingRhythm"/>). De wielen draaien met de snelheid. Uiterlijk en fiets komen uit het profiel
     /// (<see cref="AvatarSettings"/>) en veranderen meteen mee. De oorsprong ligt op de grond midden tussen de wielen.
     /// </summary>
     public sealed class CyclistModel : MonoBehaviour
@@ -24,6 +24,9 @@ namespace FietsApp
         /// <summary>Trapfrequentie; 0 = freewheelen, de benen staan dan stil.</summary>
         public float CadenceRpm { get; set; }
 
+        /// <summary>Helling van de weg (%); op steile stukken gaat de renner af en toe uit het zadel.</summary>
+        public float GradePercent { get; set; }
+
         /// <summary>Eén materiaal voor alles, bijvoorbeeld doorzichtig voor de ghost; zet het vóór de eerste frame.</summary>
         public Material OverrideMaterial { get; set; }
 
@@ -32,12 +35,16 @@ namespace FietsApp
 
         public CyclistGeometry Geometry { get; private set; }
 
-        Transform _model, _crank, _frontWheel, _rearWheel, _torso, _helmet, _glasses;
-        readonly Transform[] _thigh = new Transform[2], _shin = new Transform[2], _foot = new Transform[2], _pedal = new Transform[2];
+        Transform _model, _crank, _frontWheel, _rearWheel, _torso;
+        Transform[] _head; // hoofd, helm en bril
+        readonly Transform[] _thigh = new Transform[2], _shin = new Transform[2], _upperArm = new Transform[2],
+            _forearm = new Transform[2], _hand = new Transform[2], _foot = new Transform[2], _pedal = new Transform[2];
         readonly List<Material> _materials = new List<Material>();
         readonly List<Mesh> _meshes = new List<Mesh>();
         Material[] _slots;
+        readonly StandingRhythm _standing = new StandingRhythm();
         string _built;
+        float _time;
         float _crankAngle = CyclistGeometry.RestCrank, _wheelAngle;
 
         void OnEnable() => ProfileStore.Changed += OnProfileChanged;
@@ -62,6 +69,8 @@ namespace FietsApp
             float dt = Time.deltaTime;
             _crankAngle = Mathf.Repeat(_crankAngle + CadenceRpm / 60f * Mathf.PI * 2f * dt, Mathf.PI * 2f);
             _wheelAngle = Mathf.Repeat(_wheelAngle + SpeedMs / Geometry.WheelRadius * Mathf.Rad2Deg * dt, 360f);
+            _time += dt;
+            _standing.Update(dt, GradePercent, CadenceRpm);
             Pose();
         }
 
@@ -85,12 +94,12 @@ namespace FietsApp
             var g = Geometry;
 
             Shaped("Frame", _model, data.Frame);
-            Part("Ketting", _model, Vector3.zero, BuildChain);
+            Part("Ketting", _model, Vector3.zero, k => CyclistDrivetrain.Chain(k, g));
+            Part("Bidonhouders", _model, Vector3.zero, k => CyclistDrivetrain.Cages(k, g));
             _rearWheel = Part("Achterwiel", _model, g.RearAxle, k => BuildWheel(k, rear: true));
             _frontWheel = Part("Voorwiel", _model, g.FrontAxle, k => BuildWheel(k, rear: false));
             _crank = Part("Crankstel", _model, g.BottomBracket, BuildCrank);
-            _helmet = Shaped("Helm", _model, data.Helmet);
-            _glasses = Shaped("Bril", _model, data.Glasses);
+            _head = new[] { Shaped("Hoofd", _model, data.Head), Shaped("Helm", _model, data.Helmet), Shaped("Bril", _model, data.Glasses) };
             for (int side = 0; side < 2; side++)
             {
                 float sign = side == 0 ? 1f : -1f;
@@ -102,7 +111,7 @@ namespace FietsApp
         }
 
         /// <summary>
-        /// Het lichaam als vervormbare mesh: botten voor romp en beide dijen en schenen, in de ruststand waarin het
+        /// Het lichaam als vervormbare mesh: botten voor romp, benen, armen en handen, in de ruststand waarin het
         /// gemodelleerd is (<see cref="CyclistGeometry.RestCrank"/>).
         /// </summary>
         void BuildSkin(MeshData body)
@@ -119,6 +128,14 @@ namespace FietsApp
                 var (hip, knee, ankle, _) = g.Leg(CyclistGeometry.RestCrank, side == 0);
                 Aim(_thigh[side], hip, knee);
                 Aim(_shin[side], knee, ankle);
+
+                string end = side == 0 ? "R" : "L";
+                foreach (var (bone, name) in new[] { (_upperArm, "Bovenarm"), (_forearm, "Onderarm"), (_hand, "Hand") })
+                {
+                    bone[side] = new GameObject(name + end).transform;
+                    bone[side].SetParent(_model, false);
+                }
+                PoseArm(side, g.Arm(side == 0));
             }
             var bones = new Transform[CyclistShapes.BoneCount];
             bones[CyclistShapes.BoneTorso] = torso;
@@ -126,6 +143,12 @@ namespace FietsApp
             bones[CyclistShapes.BoneShinRight] = _shin[0];
             bones[CyclistShapes.BoneThighLeft] = _thigh[1];
             bones[CyclistShapes.BoneShinLeft] = _shin[1];
+            bones[CyclistShapes.BoneUpperArmRight] = _upperArm[0];
+            bones[CyclistShapes.BoneForearmRight] = _forearm[0];
+            bones[CyclistShapes.BoneHandRight] = _hand[0];
+            bones[CyclistShapes.BoneUpperArmLeft] = _upperArm[1];
+            bones[CyclistShapes.BoneForearmLeft] = _forearm[1];
+            bones[CyclistShapes.BoneHandLeft] = _hand[1];
 
             var go = new GameObject("Lijf", typeof(SkinnedMeshRenderer));
             go.transform.SetParent(_model, false);
@@ -150,6 +173,13 @@ namespace FietsApp
             if (_model != null) Pose();
         }
 
+        /// <summary>Zet de renner zittend (0) of staand op de pedalen (1), voor een stilstaand beeld.</summary>
+        public void ShowStanding(float amount)
+        {
+            _standing.Set(amount);
+            if (_model != null) Pose();
+        }
+
         // ---- Bewegen ----
 
         void Pose()
@@ -157,13 +187,15 @@ namespace FietsApp
             var g = Geometry;
             _crank.localRotation = Quaternion.Euler(_crankAngle * Mathf.Rad2Deg, 0f, 0f);
             _rearWheel.localRotation = _frontWheel.localRotation = Quaternion.Euler(_wheelAngle, 0f, 0f);
-            var sway = g.Sway(_crankAngle);
-            foreach (var part in new[] { _torso, _helmet, _glasses }) part.SetLocalPositionAndRotation(sway.position, sway.rotation);
+            var posture = g.Posture(_crankAngle, _standing.Amount, _time);
+            _model.localRotation = Quaternion.Euler(0f, 0f, posture.BikeRoll);
+            _torso.SetLocalPositionAndRotation(posture.Torso.position, posture.Torso.rotation);
+            foreach (var part in _head) part.SetLocalPositionAndRotation(posture.Head.position, posture.Head.rotation);
             for (int side = 0; side < 2; side++)
             {
                 bool right = side == 0;
                 var seat = right ? g.HipRight : CyclistGeometry.Mirror(g.HipRight);
-                var (hip, knee, ankle, pitch) = g.Leg(_crankAngle, right, sway.position + sway.rotation * seat);
+                var (hip, knee, ankle, pitch) = g.Leg(_crankAngle, right, posture.OnTorso(seat));
                 Aim(_thigh[side], hip, knee);
                 Aim(_shin[side], knee, ankle);
                 var footRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -171,7 +203,16 @@ namespace FietsApp
                 _foot[side].localRotation = footRotation;
                 _pedal[side].localPosition = g.Pedal(_crankAngle, right);
                 _pedal[side].localRotation = footRotation;
+                PoseArm(side, g.Arm(right, posture.OnTorso(right ? g.ShoulderRight : CyclistGeometry.Mirror(g.ShoulderRight))));
             }
+        }
+
+        /// <summary>De hand houdt het stuur vast en draait niet mee; boven- en onderarm volgen de schouder.</summary>
+        void PoseArm(int side, (Vector3 shoulder, Vector3 elbow, Vector3 hand) arm)
+        {
+            Aim(_upperArm[side], arm.shoulder, arm.elbow);
+            Aim(_forearm[side], arm.elbow, arm.hand);
+            _hand[side].SetLocalPositionAndRotation(arm.hand, Quaternion.identity);
         }
 
         /// <summary>Zet een bot op <paramref name="from"/> met zijn lokale z naar <paramref name="to"/>; lokale y wijst naar rechts.</summary>
@@ -203,16 +244,6 @@ namespace FietsApp
             renderer.sharedMaterials = _slots;
             if (OverrideMaterial != null) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go.transform;
-        }
-
-        void BuildChain(MeshKit k)
-        {
-            var g = Geometry;
-            var ring = g.BottomBracket + Vector3.right * 0.065f;
-            var cassette = g.RearAxle + Vector3.right * 0.05f;
-            var jockey = g.RearAxle + new Vector3(0.05f, -0.095f, 0.025f);
-            k.Tube(Metal, ring + Vector3.up * 0.105f, cassette + Vector3.up * 0.042f, 0.004f, 0.004f, 6);
-            k.Tube(Metal, ring - Vector3.up * 0.105f, jockey, 0.004f, 0.004f, 6);
         }
 
         const int F = (int)CyclistSlot.Frame, Metal = (int)CyclistSlot.Metal, Black = (int)CyclistSlot.Black,
@@ -319,7 +350,7 @@ namespace FietsApp
                 return m;
             }
             // Kleding en huid: vouwen en weefsel of huidtextuur, vast aan het lichaam.
-            Material Body(string name, Color color, float smoothness, float folds, float weave, float skin = 0f)
+            Material Body(string name, Color color, float smoothness, float folds, float weave, float skin = 0f, float kit = 0f)
             {
                 if (bodyMaterial == null) return M(name, color, smoothness);
                 var m = new Material(bodyMaterial) { name = name };
@@ -328,6 +359,12 @@ namespace FietsApp
                 m.SetFloat("_Folds", folds);
                 m.SetFloat("_Weave", weave);
                 m.SetFloat("_Skin", skin);
+                m.SetFloat("_Kit", kit);
+                var g = Geometry;
+                m.SetVector("_SpineStart", new Vector4(g.SpineStart.x, g.SpineStart.y, g.SpineStart.z, g.SpineLength));
+                m.SetVector("_SpineUp", g.SpineUp);
+                m.SetVector("_SpineBack", g.Back);
+                m.SetVector("_HeadCenter", g.HeadCenter);
                 _materials.Add(m);
                 return m;
             }
@@ -336,27 +373,34 @@ namespace FietsApp
             slots[Black] = M("Zwart", new Color(0.035f, 0.035f, 0.04f), 0.35f);
             slots[TyreSlot] = M("Zijwand", new Color(0.55f, 0.4f, 0.24f), 0.2f);
             slots[RimSlot] = classic ? slots[Metal] : M("Carbon", new Color(0.05f, 0.05f, 0.055f), 0.7f, 0.2f);
-            slots[Jersey] = Body("Shirt", Hex(avatar.JerseyColor), 0.28f, folds: 1f, weave: 1f);
-            slots[Accent] = Body("Accent", Hex(avatar.AccentColor), 0.28f, folds: 1f, weave: 1f);
-            slots[Shorts] = Body("Broek", new Color(0.03f, 0.03f, 0.035f), 0.4f, folds: 0.45f, weave: 0.7f);
+            slots[Jersey] = Body("Shirt", Hex(avatar.JerseyColor), 0.28f, folds: 1f, weave: 1f, kit: 1f);
+            slots[Accent] = Body("Accent", Hex(avatar.AccentColor), 0.28f, folds: 1f, weave: 1f, kit: 1f);
+            slots[Shorts] = Body("Broek", new Color(0.03f, 0.03f, 0.035f), 0.4f, folds: 0.45f, weave: 0.7f, kit: 1f);
             slots[Skin] = Body("Huid", Hex(avatar.SkinColor), 0.42f, folds: 0f, weave: 0f, skin: 1f);
             slots[Helmet] = M("Helm", Hex(avatar.HelmetColor), 0.7f);
             slots[Shoe] = M("Schoen", new Color(0.93f, 0.93f, 0.94f), 0.5f);
             slots[Sock] = Body("Sok", new Color(0.9f, 0.9f, 0.9f), 0.12f, folds: 0.4f, weave: 1.5f);
-            slots[Lens] = M("Glas", new Color(0.05f, 0.06f, 0.1f), 0.95f, 0.7f);
+            slots[Lens] = M("Glas", new Color(0.2f, 0.26f, 0.4f), 0.95f, 0.9f);
             slots[Bottle] = M("Bidon", Hex(avatar.AccentColor), 0.4f);
             slots[Hair] = M("Haar", new Color(0.13f, 0.09f, 0.06f), 0.25f);
             return slots;
+        }
+
+        /// <summary>Ruimt op; in de bewerkmodus (opnames) kan dat alleen meteen.</summary>
+        static void Remove(Object thing)
+        {
+            if (Application.isPlaying) Destroy(thing);
+            else DestroyImmediate(thing);
         }
 
         static Color Hex(string hex) => ColorUtility.TryParseHtmlString("#" + hex, out var c) ? c : Color.magenta;
 
         void Clear()
         {
-            if (_model != null) Destroy(_model.gameObject);
+            if (_model != null) Remove(_model.gameObject);
             _model = null;
-            foreach (var m in _materials) Destroy(m);
-            foreach (var m in _meshes) Destroy(m);
+            foreach (var m in _materials) Remove(m);
+            foreach (var m in _meshes) Remove(m);
             _materials.Clear();
             _meshes.Clear();
         }

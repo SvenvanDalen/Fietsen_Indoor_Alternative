@@ -91,6 +91,7 @@ namespace FietsApp
             {
                 bool riding = ride.isActiveAndEnabled;
                 cyclist.SpeedMs = Showcase ? 5f : riding ? ride.SpeedMs : 0f;
+                cyclist.GradePercent = Showcase || !riding ? 0f : grade;
                 cyclist.CadenceRpm = Showcase ? 55f : riding ? ride.Trainer.CadenceRpm : 0f;
             }
 
