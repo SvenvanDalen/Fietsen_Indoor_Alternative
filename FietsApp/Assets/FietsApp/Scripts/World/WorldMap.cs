@@ -51,6 +51,10 @@ namespace FietsApp.World
         public ClimbPlacement Placement { get; internal set; }
         public float Angle { get; internal set; } // richting vanaf het knooppunt, radialen
 
+        /// <summary>Het knooppunt van het gebied, gezien vanuit deze klim (zie <see cref="WorldMap"/>).</summary>
+        public float HubX { get; internal set; }
+        public float HubZ { get; internal set; }
+
         public WorldClimb(string id, string name, string region, Route route)
         {
             Id = id;
@@ -74,6 +78,7 @@ namespace FietsApp.World
     public sealed class WorldRegion
     {
         public string Name { get; }
+        /// <summary>Plek van het knooppunt op de wereldkaart.</summary>
         public float HubX { get; internal set; }
         public float HubZ { get; internal set; }
         public float ValleyElevation { get; internal set; }
@@ -132,7 +137,9 @@ namespace FietsApp.World
     /// <summary>
     /// De doorlopende wereld (story 4.11a, besluit "Doorlopende wereld"): per gebied een dal met een knooppunt,
     /// de klimmen er in een kring omheen, en de knooppunten in een ring. Alleen de corridor rond de gereden weg wordt
-    /// gebouwd, dus klimmen mogen elkaar op de kaart kruisen.
+    /// gebouwd, dus klimmen mogen elkaar op de kaart kruisen. Een rit heeft zijn eigen oorsprong, midden op de klim: de
+    /// gebieden liggen ruim honderd kilometer uit elkaar, en daar is een float nog maar op een centimeter nauwkeurig,
+    /// zodat de renner en zijn fiets zouden trillen.
     /// </summary>
     public sealed class WorldMap
     {
@@ -186,9 +193,14 @@ namespace FietsApp.World
                 var first = climb.Route.Points[0];
                 var last = climb.Route.Points[climb.Route.Points.Count - 1];
                 float own = (float)Math.Atan2(last.Z - first.Z, last.X - first.X); // algemene richting van de klim
-                float footX = region.HubX + s.ApproachLength * (float)Math.Cos(angle);
-                float footZ = region.HubZ + s.ApproachLength * (float)Math.Sin(angle);
                 climb.Angle = angle;
+                // Eerst met de voet in de oorsprong, dan alles verschuiven zodat het midden van de klim daar komt.
+                climb.Placement = new ClimbPlacement(angle - own, first.X, first.Z, 0f, 0f, 0f);
+                var points = climb.WorldRoute().Points;
+                float footX = -(points.Min(p => p.X) + points.Max(p => p.X)) / 2f;
+                float footZ = -(points.Min(p => p.Z) + points.Max(p => p.Z)) / 2f;
+                climb.HubX = footX - s.ApproachLength * (float)Math.Cos(angle);
+                climb.HubZ = footZ - s.ApproachLength * (float)Math.Sin(angle);
                 climb.Placement = new ClimbPlacement(angle - own, first.X, first.Z, footX, footZ,
                     region.ValleyElevation - first.Elevation);
             }
@@ -199,7 +211,7 @@ namespace FietsApp.World
         {
             var region = RegionOf(climb);
             var climbRoute = climb.WorldRoute();
-            var approach = Approach(region, climbRoute);
+            var approach = Approach(climb, region.ValleyElevation, climbRoute);
 
             var points = new List<(float x, float z, float y)>();
             var segments = new List<JourneySegment>();
@@ -246,11 +258,11 @@ namespace FietsApp.World
         /// Dalweg van het knooppunt naar de voet: een vloeiende boog (kubische Bézier) die vertrekt in de richting van
         /// de klim vanaf het knooppunt en aankomt in de beginrichting van de klim, vlak op dalhoogte.
         /// </summary>
-        List<(float x, float z, float y)> Approach(WorldRegion region, Route climbRoute)
+        List<(float x, float z, float y)> Approach(WorldClimb climb, float valley, Route climbRoute)
         {
             var foot = climbRoute.Points[0];
             var next = climbRoute.Sample(Math.Min(50f, climbRoute.Length));
-            float hx = region.HubX, hz = region.HubZ;
+            float hx = climb.HubX, hz = climb.HubZ;
             float len = (float)Math.Sqrt((foot.X - hx) * (foot.X - hx) + (foot.Z - hz) * (foot.Z - hz));
             float ux = len > 0 ? (foot.X - hx) / len : 1f, uz = len > 0 ? (foot.Z - hz) / len : 0f;
             float handle = len / 3f;
@@ -265,7 +277,7 @@ namespace FietsApp.World
                 fine.Add((u * u * u * hx + 3 * u * u * t * p1x + 3 * u * t * t * p2x + t * t * t * foot.X,
                           u * u * u * hz + 3 * u * u * t * p1z + 3 * u * t * t * p2z + t * t * t * foot.Z));
             }
-            var result = new List<(float x, float z, float y)> { (hx, hz, region.ValleyElevation) };
+            var result = new List<(float x, float z, float y)> { (hx, hz, valley) };
             float carried = 0f;
             for (int i = 1; i < fine.Count; i++)
             {
@@ -276,7 +288,7 @@ namespace FietsApp.World
                 while (pos <= seg)
                 {
                     float t = pos / seg;
-                    result.Add((a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, region.ValleyElevation));
+                    result.Add((a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, valley));
                     pos += Settings.Spacing;
                 }
                 carried = seg - (pos - Settings.Spacing);

@@ -165,6 +165,28 @@ namespace FietsApp
                 }
         }
 
+        /// <summary>
+        /// Vlakke strook rond de x-as, van <paramref name="from"/> tot <paramref name="to"/> graden, zichtbaar vanaf
+        /// de kant van <paramref name="facing"/> (+1 rechts, -1 links): opschrift op een velg of de waas van spaken.
+        /// </summary>
+        public void Band(int slot, float x, float inner, float outer, float from, float to, int facing, int segments)
+        {
+            var tris = Slot(slot);
+            int first = _vertices.Count;
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = Mathf.Lerp(from, to, i / (float)segments) * Mathf.Deg2Rad;
+                var spoke = new Vector3(0f, Mathf.Cos(a), Mathf.Sin(a));
+                _vertices.Add(Vector3.right * x + spoke * inner);
+                _vertices.Add(Vector3.right * x + spoke * outer);
+            }
+            for (int i = 0; i < segments; i++)
+            {
+                int a = first + i * 2;
+                tris.AddRange(facing > 0 ? new[] { a, a + 1, a + 2, a + 1, a + 3, a + 2 } : new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 });
+            }
+        }
+
         /// <summary>Band of andere ronde ring: cirkelvormige doorsnede met straal <paramref name="tube"/> op straal <paramref name="radius"/>.</summary>
         public void Torus(int slot, Vector3 center, float radius, float tube, int segments = 48, int sides = 10, float flatten = 1f)
         {

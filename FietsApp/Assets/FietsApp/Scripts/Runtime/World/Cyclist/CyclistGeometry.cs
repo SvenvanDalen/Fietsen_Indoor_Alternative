@@ -6,6 +6,23 @@ namespace FietsApp
     /// <summary>Materiaal-slots van de fietser; elk slot is een submesh met een eigen kleur.</summary>
     public enum CyclistSlot { Frame, Metal, Black, Tyre, Rim, Jersey, Accent, Shorts, Skin, Helmet, Shoe, Sock, Lens, Bottle, Hair, Count }
 
+    /// <summary>Waar romp en hoofd staan ten opzichte van de fiets, en hoe ver de fiets opzij wiegt (graden).</summary>
+    public readonly struct RiderPosture
+    {
+        public readonly Pose Torso, Head;
+        public readonly float BikeRoll;
+
+        public RiderPosture(Pose torso, Pose head, float bikeRoll)
+        {
+            Torso = torso;
+            Head = head;
+            BikeRoll = bikeRoll;
+        }
+
+        /// <summary>Waar een punt van de romp in rust nu is.</summary>
+        public Vector3 OnTorso(Vector3 rest) => Torso.position + Torso.rotation * rest;
+    }
+
     /// <summary>
     /// Maten van fiets en rijder in meters, in het assenstelsel van de fiets: x naar rechts, y omhoog, z vooruit, de
     /// grond op y = 0 midden tussen de wielen (story 7.3). Gebaseerd op een racefiets maat 56 (wielbasis 99 cm,
@@ -31,6 +48,15 @@ namespace FietsApp
         // Rijder
         public readonly float Thigh = 0.445f, Shin = 0.435f, UpperArm = 0.30f, Forearm = 0.29f;
         public readonly Vector3 HipRight, ShoulderRight, Pelvis, ShoulderCenter, HeadCenter;
+
+        /// <summary>Onderkant van de wervelkolom, de richting ervan, de richting naar de rug en de lengte tot in de nek.</summary>
+        public readonly Vector3 SpineStart, SpineUp, Back;
+        public readonly float SpineLength;
+
+        /// <summary>Waar de nek uit de kraag komt; daar draait het hoofd om.</summary>
+        public readonly Vector3 NeckBase;
+
+        public const float BottleRadius = 0.0365f;
 
         public CyclistGeometry(BikeKind kind)
         {
@@ -63,6 +89,30 @@ namespace FietsApp
             ShoulderCenter = Pelvis + new Vector3(0f, 0.25f, 0.45f);
             ShoulderRight = ShoulderCenter + new Vector3(0.175f, -0.02f, 0f);
             HeadCenter = ShoulderCenter + new Vector3(0f, 0.15f, 0.15f);
+
+            SpineUp = (ShoulderCenter - Pelvis).normalized;
+            Back = Vector3.Cross(SpineUp, Vector3.right).normalized;
+            if (Vector3.Dot(Back, Vector3.up) < 0f) Back = -Back;
+            SpineStart = Pelvis + new Vector3(0f, 0.03f, 0.03f);
+            SpineLength = Vector3.Distance(SpineStart, ShoulderCenter) + 0.05f;
+            NeckBase = Spine(0.93f);
+        }
+
+        /// <summary>Punt op de licht gebolde rug: 0 bij het bekken, 1 in de nek.</summary>
+        public Vector3 Spine(float f) => SpineStart + SpineUp * (f * SpineLength) + Back * (0.03f * Mathf.Sin(Mathf.PI * f));
+
+        /// <summary>De twee bidons: midden van de onderkant, richting omhoog en richting van de framebuis af.</summary>
+        public (Vector3 foot, Vector3 along, Vector3 outward)[] Bottles()
+        {
+            var down = (HeadBottom - BottomBracket).normalized;
+            var seat = (SeatTop - BottomBracket).normalized;
+            float away = (Kind == BikeKind.Aero ? 0.03f : 0.022f) + BottleRadius + 0.004f;
+            (Vector3, Vector3, Vector3) On(Vector3 tube, Vector3 towards, float height)
+            {
+                var outward = Vector3.ProjectOnPlane(towards, tube).normalized;
+                return (BottomBracket + tube * height + outward * away, tube, outward);
+            }
+            return new[] { On(down, seat, 0.215f), On(seat, down, 0.2f) };
         }
 
         /// <summary>Plek van het rechterpedaal bij een crankhoek (0 = crank recht omhoog, vooruit draaiend); links is +180°.</summary>
@@ -105,21 +155,41 @@ namespace FietsApp
         public (Vector3 shoulder, Vector3 elbow, Vector3 hand) Arm(bool right)
         {
             var shoulder = right ? ShoulderRight : Mirror(ShoulderRight);
+            return Arm(right, shoulder);
+        }
+
+        /// <summary>Hetzelfde met de schouder op een andere plek, voor een romp die beweegt.</summary>
+        public (Vector3 shoulder, Vector3 elbow, Vector3 hand) Arm(bool right, Vector3 shoulder)
+        {
             var hand = (right ? HoodRight : Mirror(HoodRight)) + new Vector3(0f, 0.03f, -0.005f);
             var elbow = Joint(shoulder, hand, UpperArm, Forearm, new Vector3(right ? 0.25f : -0.25f, -0.6f, -0.3f));
             return (shoulder, elbow, hand);
         }
 
         /// <summary>
-        /// Beweging van het bovenlichaam bij het trappen: om de handen op het stuur wiegt het bekken een paar millimeter
-        /// naar de kant van het pedaal dat omlaag gaat.
+        /// Houding van het bovenlichaam bij een crankhoek. Zittend wiegt het om het bekken een paar millimeter naar de
+        /// kant van het pedaal dat omlaag gaat. Staand (<paramref name="standing"/> = 1) komt het bekken boven de
+        /// trapas, richt de romp zich op, en wiegt de fiets onder hem heen en weer. Het hoofd blijft rustig en kijkt af en toe een beetje rond.
         /// </summary>
-        public Pose Sway(float angleRadians)
+        public RiderPosture Posture(float angleRadians, float standing, float time)
         {
-            var hands = new Vector3(0f, HoodRight.y, HoodRight.z);
             float push = Mathf.Sin(angleRadians); // 1 = rechterbeen duwt
-            var turn = Quaternion.Euler(0.35f * Mathf.Cos(2f * angleRadians), -0.8f * push, -1.3f * push);
-            return new Pose(hands - turn * hands, turn);
+            float twice = Mathf.Cos(2f * angleRadians);
+            float breath = Mathf.Sin(time * 2.6f);
+            float roll = 5.5f * push * standing;
+
+            var turn = Quaternion.Euler(0.25f * twice + 0.35f * breath - 18f * standing, -Mathf.Lerp(1.1f, 2.2f, standing) * push, -Mathf.Lerp(1.3f, 0.6f, standing) * push);
+            var seat = Pelvis + Vector3.down * 0.05f; // op het zadel
+            var shift = new Vector3(Mathf.Lerp(0f, 0.012f, standing) * push,
+                -0.035f * standing + 0.02f * Mathf.Sin(Mathf.PI * standing) - 0.008f * twice * standing, 0.27f * standing);
+            var upright = new Pose(seat + shift - turn * seat, turn);
+
+            // Alles hangt aan de fiets; het lijf draait tegen het wiegen van de fiets in en blijft zo rechtop.
+            var against = Quaternion.Euler(0f, 0f, -roll);
+            var torso = new Pose(against * upright.position, against * upright.rotation);
+            var look = against * Quaternion.Slerp(Quaternion.identity, turn, 0.3f) * Quaternion.Euler(0.5f * breath, 3f * Mathf.Sin(time * 0.23f) + 1.5f * Mathf.Sin(time * 0.61f), 0f); // kijkt rustig rond
+            var neck = torso.position + torso.rotation * NeckBase;
+            return new RiderPosture(torso, new Pose(neck - look * NeckBase, look), roll);
         }
 
         public static Vector3 Mirror(Vector3 v) => new Vector3(-v.x, v.y, v.z);

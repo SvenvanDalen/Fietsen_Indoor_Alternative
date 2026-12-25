@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using FietsApp.Climbs;
 using UnityEngine;
@@ -10,7 +11,8 @@ namespace FietsApp
     /// <summary>
     /// Prestatietest (story 3.1e): start de speler met <c>-benchmark</c> (en eventueel <c>-benchmark-climb AlpeDHuez</c>)
     /// en hij rijdt vanzelf vijf stukken van de klim, meet de beeldjes per seconde zonder vsync en sluit af. De uitslag
-    /// staat in het log als <c>[Benchmark]</c>. Er wordt niets opgeslagen of naar Strava gestuurd.
+    /// staat in het log als <c>[Benchmark]</c>. Er wordt niets opgeslagen of naar Strava gestuurd;
+    /// alleen met <c>-benchmark-shots map</c> komen er na elk stuk een paar schermbeelden in die map.
     /// </summary>
     public sealed class Benchmark : MonoBehaviour
     {
@@ -61,6 +63,8 @@ namespace FietsApp
             float length = route.ClimbRoute.Length;
             ride.Simulator.TargetPowerWatts = PowerWatts;
 
+            string shots = Argument("-benchmark-shots", null);
+            if (shots != null) Directory.CreateDirectory(shots);
             var all = new List<float>();
             foreach (float spot in Spots)
             {
@@ -74,11 +78,22 @@ namespace FietsApp
                 }
                 Debug.Log($"[Benchmark] {spot * 100f:0}% van de klim: {Report(frames)}");
                 all.AddRange(frames);
+                if (shots != null) yield return Shoot(shots, $"{id}_{spot * 100f:0}");
             }
 
             Debug.Log($"[Benchmark] {climb.Name}, {SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height}, " +
                       $"kwaliteit {QualitySettings.names[QualitySettings.GetQualityLevel()]}: {Report(all)}");
             Application.Quit();
+        }
+
+        /// <summary>Vier schermbeelden kort na elkaar, na de meting zodat ze die niet storen.</summary>
+        static IEnumerator Shoot(string folder, string name)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{name}_{i}.png"));
+                yield return new WaitForSeconds(0.4f);
+            }
         }
 
         /// <summary>Afstand langs de rit waar de klim zelf begint (na de dalweg vanaf het knooppunt).</summary>

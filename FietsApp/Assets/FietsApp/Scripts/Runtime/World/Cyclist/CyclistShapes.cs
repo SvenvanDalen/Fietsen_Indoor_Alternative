@@ -8,18 +8,19 @@ namespace FietsApp
     /// <summary>De vloeiende onderdelen van één renner op één soort fiets, klaar om meshes van te maken.</summary>
     public sealed class CyclistShapeData
     {
-        public MeshData Body, Helmet, Glasses, Shoe, Frame;
+        public MeshData Body, Head, Helmet, Glasses, Shoe, Frame;
     }
 
     /// <summary>
     /// Beeldhouwt de renner en zijn frame als afstandsvelden (story 7.3): romp, ledematen en hoofd lopen vloeiend in
     /// elkaar over, de framebuizen krijgen afgeronde lassen. Het lichaam staat in de ruststand (rechterpedaal voor) en
-    /// krijgt huidgewichten voor vijf botten: romp, rechter dij en scheen, linker dij en scheen. Kleur hangt niet van
-    /// de vorm af, dus de vormen worden per fietssoort één keer gemaakt en daarna hergebruikt.
+    /// krijgt huidgewichten voor elf botten: romp, en per kant dij, scheen, bovenarm, onderarm en hand. Het hoofd met helm
+    /// en bril is een eigen vorm (<see cref="CyclistHeadShapes"/>). Kleur hangt niet van de vorm af, dus de vormen worden per fietssoort één keer gemaakt en daarna hergebruikt.
     /// </summary>
     public static class CyclistShapes
     {
-        public const int BoneTorso = 0, BoneThighRight = 1, BoneShinRight = 2, BoneThighLeft = 3, BoneShinLeft = 4, BoneCount = 5;
+        public const int BoneTorso = 0, BoneThighRight = 1, BoneShinRight = 2, BoneThighLeft = 3, BoneShinLeft = 4,
+            BoneUpperArmRight = 5, BoneForearmRight = 6, BoneHandRight = 7, BoneUpperArmLeft = 8, BoneForearmLeft = 9, BoneHandLeft = 10, BoneCount = 11;
 
         static readonly Dictionary<BikeKind, CyclistShapeData> Cache = new Dictionary<BikeKind, CyclistShapeData>();
 
@@ -36,9 +37,10 @@ namespace FietsApp
             int slots = (int)CyclistSlot.Count;
             var data = new CyclistShapeData
             {
-                Body = Body(g, slots), Frame = Frame(g, slots), Helmet = Helmet(g, slots), Glasses = Glasses(g, slots), Shoe = Shoe(slots),
+                Body = Body(g, slots), Frame = Frame(g, slots), Head = CyclistHeadShapes.Head(g, slots),
+                Helmet = CyclistHeadShapes.Helmet(g, slots), Glasses = CyclistHeadShapes.Glasses(g, slots), Shoe = Shoe(slots),
             };
-            foreach (var part in new[] { data.Body, data.Helmet, data.Glasses, data.Shoe, data.Frame }) SeamSmoother.Smooth(part);
+            foreach (var part in new[] { data.Body, data.Head, data.Helmet, data.Glasses, data.Shoe, data.Frame }) SeamSmoother.Smooth(part);
             return data;
         }
 
@@ -47,22 +49,18 @@ namespace FietsApp
         static MeshData Body(CyclistGeometry g, int slots)
         {
             var sdf = new Sdf();
-            var torsoDir = (g.ShoulderCenter - g.Pelvis).normalized;
-            var back = Vector3.Cross(torsoDir, Vector3.right).normalized;
-            if (Vector3.Dot(back, Vector3.up) < 0f) back = -back;
+            Vector3 torsoDir = g.SpineUp, back = g.Back, spineStart = g.SpineStart;
+            float spineLength = g.SpineLength;
             var torsoRotation = Quaternion.LookRotation(back, torsoDir); // y langs de romp, z naar de rug
-            var spineStart = g.Pelvis + new Vector3(0f, 0.03f, 0.03f);
-            float spineLength = Vector3.Distance(spineStart, g.ShoulderCenter) + 0.05f;
-            Vector3 Spine(float f) => spineStart + torsoDir * (f * spineLength) + back * (0.03f * Mathf.Sin(Mathf.PI * f));
             // Punt in de romp: f langs de wervelkolom, x opzij, z naar de rug.
-            Vector3 T(float f, float x, float z) => Spine(f) + Vector3.right * x + back * z;
+            Vector3 T(float f, float x, float z) => g.Spine(f) + Vector3.right * x + back * z;
 
             sdf.Bone = BoneTorso;
             // Bekken en billen in de koersbroek.
             sdf.Paint((int)CyclistSlot.Shorts);
-            sdf.Ellipsoid(g.Pelvis + new Vector3(0f, 0.025f, 0.05f), torsoRotation, new Vector3(0.112f, 0.088f, 0.082f), 0f);
+            sdf.Ellipsoid(g.Pelvis + new Vector3(0f, 0.025f, 0.05f), torsoRotation, new Vector3(0.105f, 0.086f, 0.08f), 0f);
             for (int side = -1; side <= 1; side += 2)
-                sdf.Ellipsoid(g.Pelvis + new Vector3(0.052f * side, -0.002f, -0.006f), torsoRotation, new Vector3(0.052f, 0.066f, 0.054f), 0.045f);
+                sdf.Ellipsoid(g.Pelvis + new Vector3(0.05f * side, 0f, -0.002f), torsoRotation, new Vector3(0.049f, 0.066f, 0.05f), 0.035f);
 
             // Romp als een reeks ovale doorsneden van heup tot taille (breedte, diepte, verschuiving naar de rug), met
             // daarboven borstkas, schoudergordel en spieren; langs de rug: broek, shirt, band, shirt.
@@ -87,54 +85,26 @@ namespace FietsApp
                 sdf.Ellipsoid(T(0.55f, 0.095f * side, 0.022f), torsoRotation, new Vector3(0.036f, 0.13f, 0.054f), 0.05f);      // brede rugspier
             }
 
+            // Drie rugzakken met wat erin zit: een gelletje, een regenjasje en een reep.
+            foreach (var (x, thick) in new[] { (-0.066f, 0.013f), (0f, 0.019f), (0.066f, 0.015f) })
+                sdf.Ellipsoid(T(0.235f, x, 0.076f - 0.32f * Mathf.Abs(x)), torsoRotation * Quaternion.Euler(0f, x * 420f, 0f), new Vector3(0.03f, 0.052f, thick), 0.012f);
+
             // Monnikskapspieren van de nek naar de schouders, dan de deltaspieren.
-            var neckBase = T(0.93f, 0f, 0f);
+            var neckBase = g.NeckBase;
             for (int side = -1; side <= 1; side += 2)
             {
                 var (shoulder, elbow, _) = g.Arm(side > 0);
-                sdf.FlatCone(T(0.95f, 0f, 0.03f), shoulder + Vector3.up * 0.016f + back * 0.008f, 0.04f, 0.025f, back, 0.45f, 0.65f, 0.045f);
+                sdf.FlatCone(T(0.95f, 0f, 0.03f), shoulder + Vector3.up * 0.016f + back * 0.008f, 0.046f, 0.032f, back, 0.6f, 0.8f, 0.06f);
                 var upper = (elbow - shoulder).normalized;
+                sdf.Bone = side > 0 ? BoneUpperArmRight : BoneUpperArmLeft;
                 sdf.Ellipsoid(shoulder + Vector3.right * (0.01f * side) + upper * 0.025f, Quaternion.LookRotation(upper, back), new Vector3(0.04f, 0.04f, 0.064f), 0.045f);
+                sdf.Bone = BoneTorso;
             }
 
-            // Nek met kraag, en het hoofd.
-            var head = g.HeadCenter;
-            Vector3 H(float x, float y, float z) => head + new Vector3(x, y, z);
-            var neckTop = H(0f, -0.045f, -0.036f);
-            sdf.PaintAlong(neckBase, neckTop, new[] { 0.3f }, new[] { (int)CyclistSlot.Jersey, (int)CyclistSlot.Skin });
-            sdf.Cone(neckBase, neckTop, 0.049f, 0.038f, 0.04f);
-            sdf.Cone(Vector3.Lerp(neckBase, neckTop, 0.1f), Vector3.Lerp(neckBase, neckTop, 0.27f), 0.055f, 0.052f, 0.008f); // kraag
-            for (int side = -1; side <= 1; side += 2)
-                sdf.Cone(H(0.046f * side, -0.05f, -0.016f), neckBase - back * 0.05f + Vector3.right * (0.012f * side), 0.0095f, 0.0105f, 0.025f); // halsspier
-            sdf.Paint((int)CyclistSlot.Skin);
-
-            sdf.Ellipsoid(H(0f, 0.022f, -0.014f), Quaternion.identity, new Vector3(0.074f, 0.082f, 0.096f), 0.02f);       // schedel
-            sdf.Ellipsoid(H(0f, -0.022f, 0.03f), Quaternion.Euler(8f, 0f, 0f), new Vector3(0.058f, 0.07f, 0.066f), 0.03f);  // gezicht
-            sdf.Ellipsoid(H(0f, -0.092f, 0.072f), Quaternion.identity, new Vector3(0.018f, 0.016f, 0.016f), 0.035f);       // kin
-            for (int side = -1; side <= 1; side += 2)
-            {
-                sdf.Ellipsoid(H(0.044f * side, -0.012f, 0.068f), Quaternion.identity, new Vector3(0.016f, 0.012f, 0.016f), 0.02f); // jukbeen
-                sdf.Ellipsoid(H(0.036f * side, -0.04f, 0.062f), Quaternion.identity, new Vector3(0.018f, 0.022f, 0.02f), 0.03f);  // wang
-                sdf.Chain(new[] { H(0.047f * side, -0.05f, 0f), H(0.034f * side, -0.084f, 0.042f), H(0.011f * side, -0.096f, 0.066f) },
-                    new[] { 0.013f, 0.012f, 0.013f }, 0.025f); // kaaklijn
-                sdf.Ellipsoid(H(0.076f * side, -0.006f, -0.006f), Quaternion.Euler(0f, 12f * side, 0f), new Vector3(0.01f, 0.028f, 0.019f), 0.008f); // oor
-                sdf.Ellipsoid(H(0.084f * side, -0.01f, -0.002f), Quaternion.identity, new Vector3(0.006f, 0.013f, 0.009f), 0.003f, subtract: true);
-                sdf.Sphere(H(0.011f * side, -0.031f, 0.097f), 0.007f, 0.006f); // neusvleugel
-            }
-            sdf.Cone(H(0f, 0.006f, 0.088f), H(0f, -0.026f, 0.106f), 0.007f, 0.0105f, 0.01f);                               // neus
-            sdf.Ellipsoid(H(0f, -0.052f, 0.092f), Quaternion.identity, new Vector3(0.019f, 0.0055f, 0.007f), 0.016f);       // bovenlip
-            sdf.Ellipsoid(H(0f, -0.061f, 0.089f), Quaternion.identity, new Vector3(0.016f, 0.006f, 0.007f), 0.018f);        // onderlip
-            sdf.Paint((int)CyclistSlot.Hair);
-            sdf.Ellipsoid(H(0f, 0.02f, -0.024f), Quaternion.identity, new Vector3(0.078f, 0.086f, 0.09f), 0f);              // kort haar
-            sdf.Ellipsoid(H(0f, 0.04f, -0.014f), Quaternion.identity, new Vector3(0.0765f, 0.08f, 0.094f), 0f);            // haar op de kruin
-            // Plukken die door de voorste sleuven van de helm steken, het handelsmerk van Pogačar.
-            var (shell, tilt, radii) = HelmetShell(g);
-            foreach (var v in new[] { new Vector2(-0.022f, 0.045f), new Vector2(0.022f, 0.035f), new Vector2(-0.022f, 0.0f), new Vector2(0.022f, -0.01f) })
-            {
-                float h = Mathf.Sqrt(1f - (v.x / radii.x) * (v.x / radii.x) - (v.y / radii.z) * (v.y / radii.z));
-                sdf.Chain(new[] { shell + tilt * new Vector3(v.x, radii.y * h * 0.7f, v.y), shell + tilt * new Vector3(v.x * 1.08f, radii.y * h * 0.93f, v.y + 0.006f),
-                    shell + tilt * new Vector3(v.x * 1.18f, radii.y * h * 1.03f, v.y + 0.018f) }, new[] { 0.0065f, 0.0048f, 0.0016f }, 0.004f);
-            }
+            // De kraag, waar de nek uit steekt.
+            var neckDir = (g.HeadCenter + new Vector3(0f, -0.045f, -0.036f) - neckBase).normalized;
+            sdf.Paint((int)CyclistSlot.Jersey);
+            sdf.Cone(neckBase - neckDir * 0.01f, neckBase + neckDir * 0.012f, 0.058f, 0.0535f, 0.025f);
 
             // Armen: biceps en triceps, elleboog, onderarm, en een hand in een handschoen zonder vingers om de remgreep.
             for (int side = -1; side <= 1; side += 2)
@@ -147,15 +117,19 @@ namespace FietsApp
                 // Eén kleurlijn voor de hele arm: mouw, boord, huid en vanaf de pols de handschoen.
                 var reach = hand - shoulder;
                 float elbowAt = Vector3.Dot(elbow - shoulder, reach) / reach.sqrMagnitude;
+                int boneUpper = side > 0 ? BoneUpperArmRight : BoneUpperArmLeft, boneFore = side > 0 ? BoneForearmRight : BoneForearmLeft;
+                sdf.Bone = boneUpper;
                 sdf.PaintAlong(shoulder, hand, new[] { 0.62f * elbowAt, 0.7f * elbowAt, 1f - 0.062f / reach.magnitude },
                     new[] { (int)CyclistSlot.Jersey, (int)CyclistSlot.Accent, (int)CyclistSlot.Skin, (int)CyclistSlot.Black });
                 sdf.Cone(shoulder, elbow, 0.039f, 0.03f, 0.04f);
                 sdf.Ellipsoid(Vector3.Lerp(shoulder, elbow, 0.55f) + inside * 0.014f, Quaternion.LookRotation(upper, inside), new Vector3(0.029f, 0.026f, 0.08f), 0.035f); // biceps
                 sdf.Ellipsoid(Vector3.Lerp(shoulder, elbow, 0.42f) - inside * 0.016f, Quaternion.LookRotation(upper, inside), new Vector3(0.031f, 0.028f, 0.095f), 0.035f); // triceps
-                sdf.Sphere(elbow - inside * 0.008f, 0.03f, 0.03f);
+                sdf.Sphere(elbow - inside * 0.008f, 0.0285f, 0.03f);
+                sdf.Bone = boneFore;
                 sdf.FlatCone(elbow, wrist, 0.034f, 0.025f, Vector3.up, 1f, 0.72f, 0.03f);
-                sdf.Ellipsoid(Vector3.Lerp(elbow, wrist, 0.28f) + inside * 0.006f, Quaternion.LookRotation(lower, inside), new Vector3(0.035f, 0.031f, 0.08f), 0.035f); // onderarmspier
+                sdf.Ellipsoid(Vector3.Lerp(elbow, wrist, 0.28f) + inside * 0.006f, Quaternion.LookRotation(lower, inside), new Vector3(0.032f, 0.029f, 0.085f), 0.035f); // onderarmspier
 
+                sdf.Bone = side > 0 ? BoneHandRight : BoneHandLeft;
                 // Hand: de handpalm op de remgreep, vingers naar voren eroverheen gekruld, de duim aan de binnenkant.
                 var q = Quaternion.Euler(-18f, 0f, 0f);
                 Vector3 Hand(float x, float y, float z) => hand + q * new Vector3(x * side, y, z);
@@ -190,87 +164,28 @@ namespace FietsApp
 
                 sdf.Bone = right ? BoneThighRight : BoneThighLeft;
                 sdf.PaintAlong(hip, knee, new[] { 0.66f }, new[] { (int)CyclistSlot.Shorts, (int)CyclistSlot.Skin });
-                sdf.Cone(hip, knee, 0.07f, 0.045f, 0.06f);
+                sdf.Cone(hip, knee, 0.066f, 0.043f, 0.055f);
                 var thighRotation = Quaternion.LookRotation(thighDir, front);
                 sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.45f) + front * 0.022f - inner * 0.006f, thighRotation, new Vector3(0.057f, 0.048f, 0.19f), 0.05f); // dijspieren
-                sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.8f) + front * 0.012f + inner * 0.03f, thighRotation, new Vector3(0.03f, 0.03f, 0.06f), 0.03f);   // druppel
+                sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.8f) + front * 0.014f + inner * 0.03f, thighRotation, new Vector3(0.029f, 0.031f, 0.058f), 0.02f);   // druppel
+                sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.62f) + front * 0.014f - inner * 0.031f, thighRotation, new Vector3(0.026f, 0.034f, 0.12f), 0.022f);  // buitenste dijspier
                 sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.45f) + under * 0.02f, thighRotation, new Vector3(0.05f, 0.043f, 0.18f), 0.05f);               // hamstrings
                 sdf.Sphere(knee + kneeFront * 0.004f, 0.045f, 0.03f);
                 sdf.Ellipsoid(knee + kneeFront * 0.036f, Quaternion.LookRotation(kneeFront, thighDir - shinDir), new Vector3(0.022f, 0.026f, 0.012f), 0.02f); // knieschijf
 
                 sdf.Bone = right ? BoneShinRight : BoneShinLeft;
-                sdf.PaintAlong(knee, ankle, new[] { 0.7f }, new[] { (int)CyclistSlot.Skin, (int)CyclistSlot.Sock });
+                sdf.PaintAlong(knee, ankle, new[] { 0.62f, 0.66f, 0.68f, 0.72f },
+                    new[] { (int)CyclistSlot.Skin, (int)CyclistSlot.Sock, (int)CyclistSlot.Accent, (int)CyclistSlot.Sock, (int)CyclistSlot.Sock });
                 sdf.Cone(knee, ankle, 0.038f, 0.027f, 0.035f);
                 var calfRotation = Quaternion.LookRotation(shinDir, calfSide);
                 for (int head2 = -1; head2 <= 1; head2 += 2)
                     sdf.Ellipsoid(Vector3.Lerp(knee, ankle, 0.3f) + calfSide * 0.026f + Vector3.right * (0.014f * head2), calfRotation,
-                        new Vector3(0.03f, 0.036f, 0.1f), 0.035f); // kuit
+                        new Vector3(0.0275f, 0.036f, head2 == (right ? -1 : 1) ? 0.105f : 0.088f), 0.02f); // kuit, de binnenste kop loopt lager door
+                sdf.Ellipsoid(Vector3.Lerp(knee, ankle, 0.33f) - calfSide * 0.012f + inner * -0.014f, calfRotation, new Vector3(0.018f, 0.022f, 0.12f), 0.018f); // scheenbeenspier
                 sdf.Cone(Vector3.Lerp(knee, ankle, 0.5f) + calfSide * 0.02f, ankle + calfSide * 0.022f, 0.026f, 0.012f, 0.03f); // achillespees
             }
 
             return SurfaceNets.Build(sdf, 0.0045f, slots, BoneCount, 0.025f);
-        }
-
-        // ---- Helm en bril ----
-
-        /// <summary>Midden, kanteling en stralen van de helmschaal; het haar dat door de sleuven steekt volgt die.</summary>
-        static (Vector3 center, Quaternion tilt, Vector3 radii) HelmetShell(CyclistGeometry g) =>
-            (g.HeadCenter + new Vector3(0f, 0.025f, -0.012f), Quaternion.Euler(-14f, 0f, 0f), new Vector3(0.103f, 0.106f, 0.136f));
-
-        static MeshData Helmet(CyclistGeometry g, int slots)
-        {
-            var sdf = new Sdf();
-            var (center, tilt, radii) = HelmetShell(g);
-            sdf.Paint((int)CyclistSlot.Helmet);
-            sdf.Ellipsoid(center, tilt, radii, 0f);
-            sdf.Ellipsoid(center + tilt * new Vector3(0f, -0.015f, -0.085f), tilt, new Vector3(0.078f, 0.07f, 0.085f), 0.04f); // staart
-
-            sdf.Paint((int)CyclistSlot.Black); // binnenkant en sleuven
-            sdf.Ellipsoid(g.HeadCenter + new Vector3(0f, 0.008f, 0.002f), Quaternion.identity, new Vector3(0.082f, 0.102f, 0.1f), 0.006f, subtract: true);
-            sdf.Box(center + tilt * new Vector3(0f, -0.13f, 0f), tilt, new Vector3(0.3f, 0.11f, 0.3f), 0.004f, 0.012f, subtract: true);
-            // Ventilatiesleuven van voor naar achter, vlak onder het oppervlak zodat ze door de schaal snijden.
-            foreach (float x in new[] { -0.064f, -0.022f, 0.022f, 0.064f })
-            {
-                var path = new List<Vector3>();
-                for (int i = 0; i <= 4; i++)
-                {
-                    float z = Mathf.Lerp(-0.075f, 0.075f, i / 4f);
-                    float h = 1f - (x / radii.x) * (x / radii.x) - (z / radii.z) * (z / radii.z);
-                    path.Add(center + tilt * new Vector3(x, radii.y * Mathf.Sqrt(Mathf.Max(0.02f, h)) * 0.9f, z));
-                }
-                for (int i = 0; i < path.Count - 1; i++) sdf.Cone(path[i], path[i + 1], 0.011f, 0.011f, 0.004f, subtract: true);
-            }
-
-            // Kinriem: voor en achter het oor langs, onder het oor samen, en onder de kin door.
-            sdf.Paint((int)CyclistSlot.Black);
-            Vector3 H(float x, float y, float z) => g.HeadCenter + new Vector3(x, y, z);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                var join = H(0.066f * side, -0.05f, 0.012f);
-                sdf.Chain(new[] { H(0.074f * side, 0.03f, 0.04f), H(0.073f * side, -0.01f, 0.03f), join }, new[] { 0.0035f, 0.0035f, 0.0035f }, 0.002f);
-                sdf.Chain(new[] { H(0.078f * side, 0.03f, -0.05f), H(0.073f * side, -0.025f, -0.02f), join }, new[] { 0.0035f, 0.0035f, 0.0035f }, 0.002f);
-                sdf.Chain(new[] { join, H(0.054f * side, -0.094f, 0.03f), H(0.02f * side, -0.124f, 0.05f) }, new[] { 0.004f, 0.004f, 0.004f }, 0.004f);
-            }
-            sdf.Box(H(0f, -0.126f, 0.05f), Quaternion.identity, new Vector3(0.016f, 0.005f, 0.009f), 0.003f, 0.004f); // gesp
-            return SurfaceNets.Build(sdf, 0.0038f, slots);
-        }
-
-        static MeshData Glasses(CyclistGeometry g, int slots)
-        {
-            // Eén gebogen glas als dunne schaal om het gezicht: een ellipsoïde min een iets kleinere, met boven en onder
-            // een strook eraf. Opzij lopen de randen van de schaal door als zwarte pootjes naar de oren.
-            var sdf = new Sdf();
-            Vector3 H(float x, float y, float z) => g.HeadCenter + new Vector3(x, y, z);
-            sdf.PaintAlong(H(0f, 0f, -0.06f), H(0f, 0f, 0.106f), new[] { 0.52f }, new[] { (int)CyclistSlot.Black, (int)CyclistSlot.Lens });
-            sdf.Ellipsoid(H(0f, 0.01f, 0f), Quaternion.identity, new Vector3(0.092f, 0.08f, 0.109f), 0f);
-            sdf.Ellipsoid(H(0f, 0.01f, 0f), Quaternion.identity, new Vector3(0.0865f, 0.0745f, 0.1035f), 0f, subtract: true);
-            sdf.Box(H(0f, 0.081f, 0f), Quaternion.Euler(-4f, 0f, 0f), new Vector3(0.12f, 0.05f, 0.13f), 0.002f, 0.003f, subtract: true);  // boven
-            sdf.Box(H(0f, -0.056f, 0f), Quaternion.Euler(6f, 0f, 0f), new Vector3(0.12f, 0.05f, 0.13f), 0.002f, 0.003f, subtract: true); // onder
-            sdf.Box(H(0f, 0.01f, -0.06f), Quaternion.identity, new Vector3(0.079f, 0.06f, 0.075f), 0.002f, 0.003f, subtract: true);      // achter
-            sdf.Box(H(0f, 0.01f, -0.13f), Quaternion.identity, new Vector3(0.12f, 0.06f, 0.075f), 0.002f, 0.003f, subtract: true);       // achter de oren
-            sdf.Box(H(0f, 0.068f, -0.06f), Quaternion.identity, new Vector3(0.12f, 0.05f, 0.072f), 0.002f, 0.003f, subtract: true);      // pootjes smal
-            sdf.Box(H(0f, -0.044f, -0.06f), Quaternion.identity, new Vector3(0.12f, 0.05f, 0.072f), 0.002f, 0.003f, subtract: true);
-            return SurfaceNets.Build(sdf, 0.0022f, slots);
         }
 
         // ---- Schoen (in de ruimte van de voet: z vooruit, de enkel in de oorsprong) ----
@@ -278,14 +193,28 @@ namespace FietsApp
         static MeshData Shoe(int slots)
         {
             var sdf = new Sdf();
+            Quaternion level = Quaternion.identity;
             sdf.Paint((int)CyclistSlot.Shoe);
-            sdf.Ellipsoid(new Vector3(0f, -0.012f, 0.055f), Quaternion.identity, new Vector3(0.045f, 0.042f, 0.12f), 0f);
-            sdf.Ellipsoid(new Vector3(0f, -0.026f, 0.135f), Quaternion.Euler(-6f, 0f, 0f), new Vector3(0.041f, 0.03f, 0.075f), 0.03f); // neus
-            sdf.Ellipsoid(new Vector3(0f, -0.008f, -0.03f), Quaternion.identity, new Vector3(0.038f, 0.046f, 0.045f), 0.03f); // hiel
+            sdf.Ellipsoid(new Vector3(0f, -0.016f, 0.045f), level, new Vector3(0.04f, 0.038f, 0.105f), 0f);                       // wreef
+            sdf.Ellipsoid(new Vector3(-0.002f, -0.028f, 0.115f), Quaternion.Euler(8f, 0f, 0f), new Vector3(0.043f, 0.024f, 0.06f), 0.03f);  // bal van de voet
+            sdf.Ellipsoid(new Vector3(0f, -0.031f, 0.148f), Quaternion.Euler(5f, 0f, 0f), new Vector3(0.036f, 0.0195f, 0.036f), 0.02f);      // neus
+            sdf.Ellipsoid(new Vector3(0f, -0.014f, -0.032f), level, new Vector3(0.034f, 0.042f, 0.036f), 0.03f);                   // hiel
+            sdf.FlatCone(new Vector3(0f, 0.002f, -0.012f), new Vector3(0f, 0.022f, -0.014f), 0.044f, 0.041f, Vector3.right, 0.84f, 0.012f); // rand om de enkel
+            sdf.FlatCone(new Vector3(0f, 0.012f, 0.03f), new Vector3(0f, -0.004f, 0.105f), 0.02f, 0.014f, Vector3.up, 0.4f, 0.008f);        // tong
             sdf.Paint((int)CyclistSlot.Black);
-            sdf.Box(new Vector3(0f, -0.05f, 0.06f), Quaternion.identity, new Vector3(0.046f, 0.007f, 0.135f), 0.006f, 0.008f);
-            sdf.Box(new Vector3(0f, -0.06f, 0.115f), Quaternion.identity, new Vector3(0.03f, 0.005f, 0.035f), 0.004f, 0.003f); // schoenplaatje
-            sdf.Sphere(new Vector3(0.032f, 0.014f, 0.035f), 0.014f, 0.006f); // draaisluiting
+            sdf.Ellipsoid(new Vector3(0f, 0.04f, -0.014f), level, new Vector3(0.031f, 0.022f, 0.036f), 0.003f, subtract: true);    // opening
+            sdf.FlatCone(new Vector3(0f, -0.052f, -0.035f), new Vector3(0f, -0.052f, 0.06f), 0.034f, 0.036f, Vector3.up, 0.2f, 0.004f);     // carbonzool
+            sdf.FlatCone(new Vector3(0f, -0.052f, 0.06f), new Vector3(0f, -0.049f, 0.145f), 0.036f, 0.034f, Vector3.up, 0.2f, 0.004f);
+            sdf.Box(new Vector3(0f, -0.062f, 0.115f), level, new Vector3(0.03f, 0.005f, 0.035f), 0.004f, 0.003f);                  // schoenplaatje
+            foreach (float z in new[] { 0.03f, 0.078f })
+            {
+                var dial = new Vector3(0.026f, 0.017f - (z - 0.03f) * 0.32f, z);
+                var axis = new Vector3(0.6f, 0.8f, 0.1f).normalized;
+                sdf.FlatCone(dial - axis * 0.004f, dial + axis * 0.0045f, 0.0105f, 0.0095f, Vector3.right, 1f, 0.001f);              // draaisluiting
+                for (int lace = -1; lace <= 1; lace += 2)
+                    sdf.Chain(Smooth(new List<Vector3> { dial, new Vector3(0f, dial.y + 0.0085f, z + 0.012f * lace), new Vector3(-0.028f, dial.y - 0.004f, z + 0.006f * lace) }, 4),
+                        Smooth(new[] { 0.0018f, 0.0018f, 0.0018f }, 4), 0f);                                                      // veter
+            }
             return SurfaceNets.Build(sdf, 0.0035f, slots);
         }
 
@@ -310,7 +239,11 @@ namespace FietsApp
 
             Main(g.HeadBottom - headUp * 0.015f, g.HeadTop + headUp * 0.01f, 0.024f, 1.5f);
             Main(g.SeatTop + seatDir * 0.005f, g.HeadTop - headUp * 0.035f, 0.016f, 1.6f);
-            Main(g.BottomBracket, g.HeadBottom + headUp * 0.025f, 0.022f);
+            var downTop = g.HeadBottom + headUp * 0.025f; // onderbuis met strepen in de accentkleur, zoals het merk op een echte fiets
+            sdf.PaintAlong(g.BottomBracket, downTop, new[] { 0.64f, 0.7f, 0.725f, 0.74f },
+                new[] { (int)CyclistSlot.Frame, (int)CyclistSlot.Bottle, (int)CyclistSlot.Frame, (int)CyclistSlot.Bottle, (int)CyclistSlot.Frame });
+            Main(g.BottomBracket, downTop, 0.022f);
+            sdf.Paint((int)CyclistSlot.Frame);
             Main(g.BottomBracket, g.SeatTop + seatDir * 0.02f, 0.017f);
             sdf.Cone(g.BottomBracket + Vector3.left * 0.042f, g.BottomBracket + Vector3.right * 0.042f, 0.024f * s, 0.024f * s, weld);
             if (classic)
@@ -392,21 +325,30 @@ namespace FietsApp
             var saddle = g.SaddleTop + new Vector3(0f, -0.012f, 0f);
             sdf.FlatCone(saddle + new Vector3(0f, 0.004f, -0.115f), saddle + new Vector3(0f, -0.002f, -0.03f), 0.066f, 0.058f, Vector3.up, 0.24f, 0f);
             sdf.FlatCone(saddle + new Vector3(0f, -0.002f, -0.03f), saddle + new Vector3(0f, -0.003f, 0.06f), 0.058f, 0.026f, Vector3.up, 0.38f, 0.025f);
-            sdf.FlatCone(saddle + new Vector3(0f, -0.003f, 0.06f), saddle + new Vector3(0f, -0.001f, 0.13f), 0.026f, 0.017f, Vector3.up, 0.6f, 0.02f);
+            sdf.FlatCone(saddle + new Vector3(0f, -0.003f, 0.06f), saddle + new Vector3(0f, -0.006f, 0.125f), 0.026f, 0.018f, Vector3.up, 0.4f, 0.02f);
 
-            // Bidon (los van het frame) met dop.
-            var down = (g.HeadBottom - g.BottomBracket).normalized;
-            var above = Vector3.Cross(down, Vector3.right).normalized;
-            if (Vector3.Dot(above, Vector3.up) < 0f) above = -above;
-            var bottleBase = g.BottomBracket + down * 0.17f + above * (0.045f * s + 0.014f);
-            sdf.Paint((int)CyclistSlot.Bottle);
-            sdf.Cone(bottleBase + down * 0.03f, bottleBase + down * 0.16f, 0.034f, 0.034f, 0f);
-            sdf.Cone(bottleBase + down * 0.16f, bottleBase + down * 0.19f, 0.034f, 0.022f, 0.012f);
+            // Twee bidons (los van het frame) met dop en knijprand; de houders maakt CyclistDrivetrain.
+            foreach (var (foot, along, _) in g.Bottles())
+            {
+                const float r = CyclistGeometry.BottleRadius;
+                sdf.Paint((int)CyclistSlot.Bottle);
+                sdf.Cone(foot + along * 0.012f, foot + along * 0.085f, r - 0.003f, r - 0.002f, 0f);
+                sdf.Cone(foot + along * 0.085f, foot + along * 0.1f, r - 0.005f, r - 0.005f, 0.004f); // greep
+                sdf.Cone(foot + along * 0.1f, foot + along * 0.135f, r - 0.002f, r - 0.004f, 0.004f);
+                sdf.Paint((int)CyclistSlot.Black);
+                sdf.Cone(foot + along * 0.145f, foot + along * 0.152f, 0.032f, 0.027f, 0.002f);
+                sdf.Cone(foot + along * 0.172f, foot + along * 0.19f, 0.0125f, 0.0105f, 0.004f);
+            }
+
+            // Fietscomputer op een houder voor het stuur.
             sdf.Paint((int)CyclistSlot.Black);
-            sdf.Cone(bottleBase + down * 0.19f, bottleBase + down * 0.215f, 0.016f, 0.01f, 0.004f);
+            sdf.Cone(g.StemEnd, g.StemEnd + new Vector3(0f, 0.012f, 0.055f), 0.007f, 0.006f, 0.004f);
+            sdf.Box(g.StemEnd + new Vector3(0f, 0.022f, 0.072f), Quaternion.Euler(-8f, 0f, 0f), new Vector3(0.026f, 0.0085f, 0.041f), 0.006f, 0.002f);
+            sdf.Paint((int)CyclistSlot.Lens);
+            sdf.Box(g.StemEnd + new Vector3(0f, 0.0285f, 0.074f), Quaternion.Euler(-8f, 0f, 0f), new Vector3(0.021f, 0.004f, 0.031f), 0.002f, 0f);
 
-            // Derailleur en remmen.
-            sdf.Ellipsoid(g.RearAxle + new Vector3(0.058f, -0.05f, 0.012f), Quaternion.Euler(-15f, 0f, 0f), new Vector3(0.011f, 0.05f, 0.022f), 0f);
+            // Remmen.
+            sdf.Paint((int)CyclistSlot.Black);
             if (classic || kind == BikeKind.Climbing)
             {
                 sdf.Paint((int)CyclistSlot.Metal);

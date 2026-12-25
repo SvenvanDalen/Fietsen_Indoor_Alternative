@@ -35,6 +35,7 @@ namespace FietsApp
         IHeightSource _naturalHeights;
         IReadOnlyList<RoutePoint> _roadPoints;
         CornerSpeeds _corners;
+        RidingLine _line;
         Climb _climb;
 
         static WorldMap _world;
@@ -76,6 +77,12 @@ namespace FietsApp
 
         /// <summary>Bochten van <see cref="Route"/> en hoe hard je erdoor kunt (afdalingen, story 4.12).</summary>
         public CornerSpeeds Corners => _corners ?? (_corners = new CornerSpeeds(Route));
+
+        /// <summary>Zoveel meter rechts van het midden rijdt de renner; alle klimmen liggen in landen waar je rechts rijdt.</summary>
+        public const float Lane = 1.6f;
+
+        /// <summary>De vloeiende lijn waarover gereden wordt.</summary>
+        public RidingLine Line => _line ?? (_line = new RidingLine(Route, Journey != null ? ClimbEnd : float.PositiveInfinity));
 
         /// <summary>De klim op zijn plek in de wereld (zelfde punten als in <see cref="Route"/>); afstanden vanaf de voet.</summary>
         public Route ClimbRoute => _climbRoute ?? (_climbRoute = Journey != null ? Journey.Climb.WorldRoute() : OwnRoute);
@@ -178,6 +185,7 @@ namespace FietsApp
             _journeyResolved = false;
             _naturalHeights = null;
             _corners = null;
+            _line = null;
             _roadPoints = null;
             Build();
         }

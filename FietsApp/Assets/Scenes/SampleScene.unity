@@ -1343,6 +1343,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FietsApp.Runtime::FietsApp.CyclistModel
   baseMaterial: {fileID: 2100000, guid: cceb1266cec439c4aa21bc52187c2472, type: 2}
   bodyMaterial: {fileID: 2100000, guid: ca11a7bf21cb62c459b85a3469e1c387, type: 2}
+  spokeMaterial: {fileID: 2100000, guid: 7c8e3d2f0a1b4d7e9f4c2b3a5d6e7f81, type: 2}
 --- !u!1 &1766849015
 GameObject:
   m_ObjectHideFlags: 0
