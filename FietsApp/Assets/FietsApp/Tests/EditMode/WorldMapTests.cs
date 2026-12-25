@@ -48,7 +48,7 @@ namespace FietsApp.Tests
                 var route = climb.WorldRoute();
                 var foot = route.Points[0];
                 var top = route.Points[route.Points.Count - 1];
-                double footDistance = Math.Sqrt((foot.X - region.HubX) * (foot.X - region.HubX) + (foot.Z - region.HubZ) * (foot.Z - region.HubZ));
+                double footDistance = Math.Sqrt((foot.X - climb.HubX) * (foot.X - climb.HubX) + (foot.Z - climb.HubZ) * (foot.Z - climb.HubZ));
                 Assert.That(footDistance, Is.EqualTo(1500).Within(0.5), climb.Name);
                 double direction = Math.Atan2(top.Z - foot.Z, top.X - foot.X);
                 Assert.That(Math.Abs(Math.IEEERemainder(direction - climb.Angle, 2 * Math.PI)), Is.LessThan(1e-3), climb.Name);
@@ -71,6 +71,22 @@ namespace FietsApp.Tests
             Assert.That(stats.ElevationGain, Is.EqualTo(180f).Within(0.5));
         }
 
+        /// <summary>Ver van de oorsprong is een float te grof en trilt de renner; elke rit ligt daarom rond zijn eigen oorsprong.</summary>
+        [Test]
+        public void JourneyLiesAroundTheOrigin()
+        {
+            var map = Sample();
+            foreach (var climb in map.Climbs)
+            {
+                var pts = climb.WorldRoute().Points;
+                Assert.That(pts.Min(p => p.X) + pts.Max(p => p.X), Is.EqualTo(0f).Within(0.1f), climb.Name);
+                Assert.That(pts.Min(p => p.Z) + pts.Max(p => p.Z), Is.EqualTo(0f).Within(0.1f), climb.Name);
+                float reach = climb.Route.Length / 2f + map.Settings.ApproachLength + 100f;
+                foreach (var p in map.Journey(climb).Route.Points)
+                    Assert.That(Math.Max(Math.Abs(p.X), Math.Abs(p.Z)), Is.LessThan(reach), climb.Name);
+            }
+        }
+
         [Test]
         public void PlacementRoundTrips()
         {
@@ -86,13 +102,12 @@ namespace FietsApp.Tests
         {
             var map = Sample();
             var climb = map.Find("a");
-            var region = map.RegionOf(climb);
             var journey = map.Journey(climb);
             var pts = journey.Route.Points;
 
-            Assert.That(pts[0].X, Is.EqualTo(region.HubX).Within(0.01));
-            Assert.That(pts[pts.Count - 1].X, Is.EqualTo(region.HubX).Within(0.01));
-            Assert.That(pts[pts.Count - 1].Z, Is.EqualTo(region.HubZ).Within(0.01));
+            Assert.That(pts[0].X, Is.EqualTo(climb.HubX).Within(0.01));
+            Assert.That(pts[pts.Count - 1].X, Is.EqualTo(climb.HubX).Within(0.01));
+            Assert.That(pts[pts.Count - 1].Z, Is.EqualTo(climb.HubZ).Within(0.01));
 
             // Geen gaten en geen dubbele punten.
             for (int i = 1; i < pts.Count; i++)
