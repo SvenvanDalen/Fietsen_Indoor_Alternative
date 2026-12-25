@@ -17,6 +17,8 @@ namespace FietsApp
         [SerializeField] Material baseMaterial;
         [Tooltip("Materiaal voor kleding en huid (shader FietsApp/Renner).")]
         [SerializeField] Material bodyMaterial;
+        [Tooltip("Waas van snel draaiende spaken (shader FietsApp/Spaken).")]
+        [SerializeField] Material spokeMaterial;
 
         /// <summary>Snelheid in m/s; draait de wielen.</summary>
         public float SpeedMs { get; set; }
@@ -42,6 +44,8 @@ namespace FietsApp
         readonly List<Material> _materials = new List<Material>();
         readonly List<Mesh> _meshes = new List<Mesh>();
         Material[] _slots;
+        readonly List<Renderer> _spokes = new List<Renderer>(), _spokeBlur = new List<Renderer>();
+        Material _blur;
         readonly StandingRhythm _standing = new StandingRhythm();
         string _built;
         float _time;
@@ -98,6 +102,8 @@ namespace FietsApp
             Part("Bidonhouders", _model, Vector3.zero, k => CyclistDrivetrain.Cages(k, g));
             _rearWheel = Part("Achterwiel", _model, g.RearAxle, k => BuildWheel(k, rear: true));
             _frontWheel = Part("Voorwiel", _model, g.FrontAxle, k => BuildWheel(k, rear: false));
+            AddSpokes(_rearWheel, rear: true);
+            AddSpokes(_frontWheel, rear: false);
             _crank = Part("Crankstel", _model, g.BottomBracket, BuildCrank);
             _head = new[] { Shaped("Hoofd", _model, data.Head), Shaped("Helm", _model, data.Helmet), Shaped("Bril", _model, data.Glasses) };
             for (int side = 0; side < 2; side++)
@@ -187,6 +193,7 @@ namespace FietsApp
             var g = Geometry;
             _crank.localRotation = Quaternion.Euler(_crankAngle * Mathf.Rad2Deg, 0f, 0f);
             _rearWheel.localRotation = _frontWheel.localRotation = Quaternion.Euler(_wheelAngle, 0f, 0f);
+            BlurSpokes();
             var posture = g.Posture(_crankAngle, _standing.Amount, _time);
             _model.localRotation = Quaternion.Euler(0f, 0f, posture.BikeRoll);
             _torso.SetLocalPositionAndRotation(posture.Torso.position, posture.Torso.rotation);
@@ -282,6 +289,48 @@ namespace FietsApp
             if (!classic && g.Kind != BikeKind.Climbing)
                 k.Torus(Metal, Vector3.left * (hubHalf - 0.008f), 0.072f, 0.008f, 32, 4, 0.18f); // remschijf
 
+        }
+
+        // Vanaf hier zie je losse spaken vervagen; ergens halverwege verdwijnen ze en blijft de waas over.
+        const float BlurFrom = 2f, SpokesUntil = 4.5f, BlurFull = 5.5f;
+
+        /// <summary>Spaken en opschrift op de velg, los van het wiel zodat ze op snelheid plaatsmaken voor een waas.</summary>
+        void AddSpokes(Transform wheel, bool rear)
+        {
+            _spokes.Add(Part("Spaken", wheel, Vector3.zero, k => BuildSpokes(k, rear)).GetComponent<Renderer>());
+            if (OverrideMaterial != null || spokeMaterial == null) return;
+            if (_blur == null)
+            {
+                _blur = new Material(spokeMaterial) { name = "Waas" };
+                _materials.Add(_blur);
+            }
+            var disc = Part("Waas", wheel, Vector3.zero, k =>
+            {
+                float rim = Geometry.WheelRadius - 2f * Geometry.TyreRadius - Geometry.RimDepth + 0.006f;
+                foreach (int facing in new[] { 1, -1 }) k.Band(0, 0f, 0.028f, rim, 0f, 360f, facing, 48);
+            }).GetComponent<Renderer>();
+            disc.sharedMaterials = new[] { _blur };
+            disc.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _spokeBlur.Add(disc);
+        }
+
+        void BlurSpokes()
+        {
+            bool blurs = _spokeBlur.Count > 0;
+            foreach (var spokes in _spokes) spokes.enabled = !blurs || SpeedMs < SpokesUntil;
+            foreach (var disc in _spokeBlur) disc.enabled = SpeedMs > BlurFrom;
+            if (blurs) _blur.SetFloat("_Strength", Mathf.InverseLerp(BlurFrom, BlurFull, SpeedMs));
+        }
+
+        void BuildSpokes(MeshKit k, bool rear)
+        {
+            var g = Geometry;
+            bool classic = g.Kind == BikeKind.Classic;
+            float hubHalf = rear ? 0.066f : 0.05f, outer = g.WheelRadius - 2f * g.TyreRadius + 0.004f, inner = outer - g.RimDepth;
+            if (!classic) // merknaam op de velg, drie keer rondom
+                for (int i = 0; i < 6; i++)
+                    k.Band(Bottle, i % 2 == 0 ? 0.0129f : -0.0129f, outer - g.RimDepth * 0.5f, outer - g.RimDepth * 0.32f, i / 2 * 120f, i / 2 * 120f + 24f, i % 2 == 0 ? 1 : -1, 10);
+
             int spokes = rear ? g.Spokes : Mathf.Max(16, g.Spokes - 4);
             float spokeRadius = g.Kind == BikeKind.Aero ? 0.0022f : 0.0016f;
             for (int i = 0; i < spokes; i++)
@@ -372,7 +421,7 @@ namespace FietsApp
             slots[Metal] = M("Metaal", new Color(0.72f, 0.73f, 0.75f), 0.75f, 0.9f);
             slots[Black] = M("Zwart", new Color(0.035f, 0.035f, 0.04f), 0.35f);
             slots[TyreSlot] = M("Zijwand", new Color(0.55f, 0.4f, 0.24f), 0.2f);
-            slots[RimSlot] = classic ? slots[Metal] : M("Carbon", new Color(0.05f, 0.05f, 0.055f), 0.7f, 0.2f);
+            slots[RimSlot] = classic ? slots[Metal] : M("Carbon", new Color(0.06f, 0.06f, 0.066f), 0.82f, 0.2f);
             slots[Jersey] = Body("Shirt", Hex(avatar.JerseyColor), 0.28f, folds: 1f, weave: 1f, kit: 1f);
             slots[Accent] = Body("Accent", Hex(avatar.AccentColor), 0.28f, folds: 1f, weave: 1f, kit: 1f);
             slots[Shorts] = Body("Broek", new Color(0.03f, 0.03f, 0.035f), 0.4f, folds: 0.45f, weave: 0.7f, kit: 1f);
@@ -402,6 +451,9 @@ namespace FietsApp
             foreach (var m in _materials) Remove(m);
             foreach (var m in _meshes) Remove(m);
             _materials.Clear();
+            _spokes.Clear();
+            _spokeBlur.Clear();
+            _blur = null;
             _meshes.Clear();
         }
     }

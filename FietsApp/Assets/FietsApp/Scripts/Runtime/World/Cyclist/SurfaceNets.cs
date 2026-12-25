@@ -13,6 +13,7 @@ namespace FietsApp
         public Vector3[] Vertices;
         public Vector3[] Normals;      // uit het veld: glad, zonder de kleine oneffenheden van het net
         public int[][] Triangles;      // per slot
+        public float[] Openness;       // 1 = vrij, lager = in een hoek of plooi waar minder licht komt
         public BoneWeight[] Weights;   // alleen bij een vervormbare mesh
 
         public Mesh ToMesh(string name)
@@ -22,6 +23,12 @@ namespace FietsApp
             mesh.vertices = Vertices;
             mesh.normals = Normals;
             mesh.SetUVs(0, Vertices); // plek op het lichaam in rust: daar hangt de stof aan vast (shader FietsApp/Renner)
+            if (Openness != null)
+            {
+                var colors = new Color[Openness.Length];
+                for (int i = 0; i < colors.Length; i++) colors[i] = new Color(Openness[i], Openness[i], Openness[i], 1f);
+                mesh.colors = colors;
+            }
             mesh.subMeshCount = Triangles.Length;
             for (int i = 0; i < Triangles.Length; i++) mesh.SetTriangles(Triangles[i], i, false);
             if (Weights != null) mesh.boneWeights = Weights;
@@ -117,6 +124,11 @@ namespace FietsApp
 
             var data = new MeshData { Vertices = new Vector3[count], Normals = new Vector3[count], Triangles = new int[slots][] };
             for (int i = 0; i < count; i++) { data.Vertices[i] = positions[i]; data.Normals[i] = normals[i]; }
+            using (var openness = new NativeArray<float>(count, Allocator.TempJob))
+            {
+                new OpennessJob { Prims = prims, Positions = positions, Normals = normals, Openness = openness }.Schedule(count, 64).Complete();
+                data.Openness = openness.ToArray();
+            }
             var perSlot = new List<int>[slots];
             for (int s = 0; s < slots; s++) perSlot[s] = new List<int>();
             for (int t = 0; t < triangles.Length; t++)
@@ -296,6 +308,30 @@ namespace FietsApp
                 int a = Block[v];
                 var g = SdfMath.Gradient(Prims, Near, a * MaxNear, NearCount[a], Positions[v], Eps);
                 Normals[v] = math.normalizesafe(g, Normals[v]);
+            }
+        }
+
+        /// <summary>
+        /// Hoe vrij een plek ligt: een eindje van het oppervlak af hoort het veld evenveel toe te nemen; blijft het
+        /// achter, dan zit er iets dichtbij (een oksel, een lies, de rand van een zak) en komt er minder licht.
+        /// </summary>
+        [BurstCompile(CompileSynchronously = true)]
+        struct OpennessJob : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<SdfPrim> Prims;
+            [ReadOnly] public NativeArray<float3> Positions, Normals;
+            [WriteOnly] public NativeArray<float> Openness;
+
+            public void Execute(int v)
+            {
+                float closed = 0f, weight = 0.34f;
+                for (float reach = 0.012f; reach < 0.12f; reach *= 2f)
+                {
+                    float d = SdfMath.Evaluate(Prims, default, 0, -1, Positions[v] + Normals[v] * reach, out _);
+                    closed += weight * math.saturate((reach - d) / reach);
+                    weight *= 0.8f;
+                }
+                Openness[v] = math.saturate(1f - closed);
             }
         }
 

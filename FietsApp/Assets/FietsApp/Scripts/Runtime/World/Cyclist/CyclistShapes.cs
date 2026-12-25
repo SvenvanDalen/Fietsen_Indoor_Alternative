@@ -58,9 +58,9 @@ namespace FietsApp
             sdf.Bone = BoneTorso;
             // Bekken en billen in de koersbroek.
             sdf.Paint((int)CyclistSlot.Shorts);
-            sdf.Ellipsoid(g.Pelvis + new Vector3(0f, 0.025f, 0.05f), torsoRotation, new Vector3(0.112f, 0.088f, 0.082f), 0f);
+            sdf.Ellipsoid(g.Pelvis + new Vector3(0f, 0.025f, 0.05f), torsoRotation, new Vector3(0.105f, 0.086f, 0.08f), 0f);
             for (int side = -1; side <= 1; side += 2)
-                sdf.Ellipsoid(g.Pelvis + new Vector3(0.052f * side, -0.002f, -0.006f), torsoRotation, new Vector3(0.052f, 0.066f, 0.054f), 0.045f);
+                sdf.Ellipsoid(g.Pelvis + new Vector3(0.05f * side, 0f, -0.002f), torsoRotation, new Vector3(0.049f, 0.066f, 0.05f), 0.035f);
 
             // Romp als een reeks ovale doorsneden van heup tot taille (breedte, diepte, verschuiving naar de rug), met
             // daarboven borstkas, schoudergordel en spieren; langs de rug: broek, shirt, band, shirt.
@@ -164,10 +164,11 @@ namespace FietsApp
 
                 sdf.Bone = right ? BoneThighRight : BoneThighLeft;
                 sdf.PaintAlong(hip, knee, new[] { 0.66f }, new[] { (int)CyclistSlot.Shorts, (int)CyclistSlot.Skin });
-                sdf.Cone(hip, knee, 0.07f, 0.045f, 0.06f);
+                sdf.Cone(hip, knee, 0.066f, 0.043f, 0.055f);
                 var thighRotation = Quaternion.LookRotation(thighDir, front);
                 sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.45f) + front * 0.022f - inner * 0.006f, thighRotation, new Vector3(0.057f, 0.048f, 0.19f), 0.05f); // dijspieren
-                sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.8f) + front * 0.012f + inner * 0.03f, thighRotation, new Vector3(0.03f, 0.03f, 0.06f), 0.03f);   // druppel
+                sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.8f) + front * 0.014f + inner * 0.03f, thighRotation, new Vector3(0.029f, 0.031f, 0.058f), 0.02f);   // druppel
+                sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.62f) + front * 0.014f - inner * 0.031f, thighRotation, new Vector3(0.026f, 0.034f, 0.12f), 0.022f);  // buitenste dijspier
                 sdf.Ellipsoid(Vector3.Lerp(hip, knee, 0.45f) + under * 0.02f, thighRotation, new Vector3(0.05f, 0.043f, 0.18f), 0.05f);               // hamstrings
                 sdf.Sphere(knee + kneeFront * 0.004f, 0.045f, 0.03f);
                 sdf.Ellipsoid(knee + kneeFront * 0.036f, Quaternion.LookRotation(kneeFront, thighDir - shinDir), new Vector3(0.022f, 0.026f, 0.012f), 0.02f); // knieschijf
@@ -179,7 +180,8 @@ namespace FietsApp
                 var calfRotation = Quaternion.LookRotation(shinDir, calfSide);
                 for (int head2 = -1; head2 <= 1; head2 += 2)
                     sdf.Ellipsoid(Vector3.Lerp(knee, ankle, 0.3f) + calfSide * 0.026f + Vector3.right * (0.014f * head2), calfRotation,
-                        new Vector3(0.03f, 0.036f, 0.1f), 0.035f); // kuit
+                        new Vector3(0.0275f, 0.036f, head2 == (right ? -1 : 1) ? 0.105f : 0.088f), 0.02f); // kuit, de binnenste kop loopt lager door
+                sdf.Ellipsoid(Vector3.Lerp(knee, ankle, 0.33f) - calfSide * 0.012f + inner * -0.014f, calfRotation, new Vector3(0.018f, 0.022f, 0.12f), 0.018f); // scheenbeenspier
                 sdf.Cone(Vector3.Lerp(knee, ankle, 0.5f) + calfSide * 0.02f, ankle + calfSide * 0.022f, 0.026f, 0.012f, 0.03f); // achillespees
             }
 
@@ -195,7 +197,7 @@ namespace FietsApp
             sdf.Paint((int)CyclistSlot.Shoe);
             sdf.Ellipsoid(new Vector3(0f, -0.016f, 0.045f), level, new Vector3(0.04f, 0.038f, 0.105f), 0f);                       // wreef
             sdf.Ellipsoid(new Vector3(-0.002f, -0.028f, 0.115f), Quaternion.Euler(8f, 0f, 0f), new Vector3(0.043f, 0.024f, 0.06f), 0.03f);  // bal van de voet
-            sdf.Ellipsoid(new Vector3(0f, -0.034f, 0.158f), Quaternion.Euler(4f, 0f, 0f), new Vector3(0.033f, 0.016f, 0.04f), 0.025f);      // neus
+            sdf.Ellipsoid(new Vector3(0f, -0.031f, 0.148f), Quaternion.Euler(5f, 0f, 0f), new Vector3(0.036f, 0.0195f, 0.036f), 0.02f);      // neus
             sdf.Ellipsoid(new Vector3(0f, -0.014f, -0.032f), level, new Vector3(0.034f, 0.042f, 0.036f), 0.03f);                   // hiel
             sdf.FlatCone(new Vector3(0f, 0.002f, -0.012f), new Vector3(0f, 0.022f, -0.014f), 0.044f, 0.041f, Vector3.right, 0.84f, 0.012f); // rand om de enkel
             sdf.FlatCone(new Vector3(0f, 0.012f, 0.03f), new Vector3(0f, -0.004f, 0.105f), 0.02f, 0.014f, Vector3.up, 0.4f, 0.008f);        // tong

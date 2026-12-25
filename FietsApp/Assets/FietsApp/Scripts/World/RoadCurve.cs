@@ -52,7 +52,11 @@ namespace FietsApp.World
             return lengths < 1e-6 || (ux * vx + uz * vz) / lengths > StraightCos;
         }
 
-        static float Spline(float a, float b, float c, float d, float t) =>
+        internal static float Spline(float a, float b, float c, float d, float t) =>
             0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * t * t + (3f * b - a - 3f * c + d) * t * t * t);
+
+        /// <summary>Afgeleide van <see cref="Spline"/> naar t: de richting van de boog.</summary>
+        internal static float Slope(float a, float b, float c, float d, float t) =>
+            0.5f * (c - a + 2f * (2f * a - 5f * b + 4f * c - d) * t + 3f * (3f * b - a - 3f * c + d) * t * t);
     }
 }

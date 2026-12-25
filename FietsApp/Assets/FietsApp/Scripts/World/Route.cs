@@ -88,7 +88,7 @@ namespace FietsApp.World
         }
 
         /// <summary>Index van het segment [i, i+1] dat de afstand bevat (binair zoeken, begrensd op de route).</summary>
-        int SegmentIndex(float distance)
+        internal int SegmentIndex(float distance)
         {
             int lo = 0, hi = _points.Length - 2;
             while (lo < hi)

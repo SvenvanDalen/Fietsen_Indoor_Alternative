@@ -75,9 +75,9 @@ namespace FietsApp
             double time = ride.ElapsedSeconds - _footTime.Value;
             float ghostDistance = start + _trace.DistanceAt(time);
             var here = routeView.Route.Sample(ghostDistance);
-            var forward = new Vector3(here.HeadingX, here.GradePercent / 100f, here.HeadingZ).normalized;
-            var left = new Vector3(-here.HeadingZ, 0f, here.HeadingX);
-            _ghost.transform.SetPositionAndRotation(new Vector3(here.X, here.Elevation, here.Z) + left * sideOffset,
+            var line = routeView.Line.At(ghostDistance, RouteView.Lane - sideOffset); // links naast de renner
+            var forward = new Vector3(line.HeadingX, here.GradePercent / 100f, line.HeadingZ).normalized;
+            _ghost.transform.SetPositionAndRotation(new Vector3(line.X, here.Elevation, line.Z),
                 Quaternion.LookRotation(forward, Vector3.up));
             // De ghost trapt mee zolang hij vooruitkomt.
             float speed = _lastGhostDistance >= 0f && Time.deltaTime > 0f ? (ghostDistance - _lastGhostDistance) / Time.deltaTime : 0f;

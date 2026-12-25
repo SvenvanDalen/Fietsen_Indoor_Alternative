@@ -25,6 +25,7 @@ namespace FietsApp
         [Tooltip("Hoe ver de rijder in een bocht hooguit schuin hangt (graden).")]
         [SerializeField, Range(0f, 45f)] float maxLean = 35f;
         float _lean;
+        Quaternion _heading = Quaternion.identity;
         Vector3 _shake; // trilling van de vorige frame, eerst weer weghalen zodat de camera-demping hem niet opstapelt
 
         void Awake()
@@ -82,10 +83,14 @@ namespace FietsApp
             float targetLean = Mathf.Clamp(Mathf.Atan(ride.SpeedMs * ride.SpeedMs * curvature / 9.81f) * Mathf.Rad2Deg, -maxLean, maxLean);
             _lean = Mathf.Lerp(_lean, targetLean, 1f - Mathf.Exp(-6f * Time.deltaTime));
 
-            Vector3 position = new Vector3(here.X, here.Elevation, here.Z);
-            Vector3 forward = new Vector3(here.HeadingX, here.GradePercent / 100f, here.HeadingZ).normalized;
+            bool jumped = Mathf.Abs(distance - _lastDistance) > SnapDistance || _cut;
+            var line = routeView.Line.At(distance, RouteView.Lane);
+            Vector3 position = new Vector3(line.X, here.Elevation, line.Z);
+            Vector3 forward = new Vector3(line.HeadingX, here.GradePercent / 100f, line.HeadingZ).normalized;
+            // Gedempt, zodat een knik in de helling of het keerpunt op de top geen schok geeft.
+            _heading = jumped ? Quaternion.LookRotation(forward) : Quaternion.Slerp(_heading, Quaternion.LookRotation(forward), 1f - Mathf.Exp(-8f * Time.deltaTime));
             // Positieve kromming is een bocht naar links: rol om de rijrichting naar links (positieve z-rotatie).
-            rider.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(0f, 0f, _lean));
+            rider.SetPositionAndRotation(position, _heading * Quaternion.Euler(0f, 0f, _lean));
 
             if (cyclist != null)
             {
@@ -101,7 +106,6 @@ namespace FietsApp
                 return;
             }
 
-            bool jumped = Mathf.Abs(distance - _lastDistance) > SnapDistance || _cut;
             _cut = false;
             _lastDistance = distance;
             var target = CameraPose(distance);
@@ -137,6 +141,7 @@ namespace FietsApp
 
         void SnapCamera()
         {
+            _cut = true;
             _lastDistance = Mathf.Min(ride.DistanceM, routeView.Route.Length);
             var pose = CameraPose(_lastDistance);
             chaseCamera.transform.SetPositionAndRotation(pose.position, pose.rotation);
@@ -147,17 +152,21 @@ namespace FietsApp
         {
             var route = routeView.Route;
             float back = distance + cameraOffset.z;
+            // De camera volgt dezelfde lijn iets meer naar het midden, zodat je de weg voor de renner ziet.
+            const float lane = RouteView.Lane * 0.75f;
             var behind = route.Sample(back);
+            var behindLine = routeView.Line.At(back, lane);
             var ahead = route.Sample(distance + lookAhead);
+            var aheadLine = routeView.Line.At(distance + lookAhead, lane);
             var here = route.Sample(distance);
 
-            Vector3 behindPos = new Vector3(behind.X, Mathf.Max(behind.Elevation, here.Elevation), behind.Z);
+            Vector3 behindPos = new Vector3(behindLine.X, Mathf.Max(behind.Elevation, here.Elevation), behindLine.Z);
             // Vóór de start bestaat de route niet: reken terug langs de beginrichting.
-            if (back < 0f) behindPos += new Vector3(behind.HeadingX, 0f, behind.HeadingZ) * back;
+            if (back < 0f) behindPos += new Vector3(behindLine.HeadingX, 0f, behindLine.HeadingZ) * back;
 
-            Vector3 right = new Vector3(behind.HeadingZ, 0f, -behind.HeadingX);
+            Vector3 right = new Vector3(behindLine.HeadingZ, 0f, -behindLine.HeadingX);
             Vector3 position = behindPos + Vector3.up * cameraOffset.y + right * cameraOffset.x;
-            Vector3 lookAt = new Vector3(ahead.X, ahead.Elevation + 1.2f, ahead.Z);
+            Vector3 lookAt = new Vector3(aheadLine.X, ahead.Elevation + 1.2f, aheadLine.Z);
             return (position, Quaternion.LookRotation(lookAt - position, Vector3.up));
         }
     }

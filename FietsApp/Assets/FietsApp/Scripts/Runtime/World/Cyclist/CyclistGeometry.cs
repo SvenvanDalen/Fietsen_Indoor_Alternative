@@ -169,7 +169,7 @@ namespace FietsApp
         /// <summary>
         /// Houding van het bovenlichaam bij een crankhoek. Zittend wiegt het om het bekken een paar millimeter naar de
         /// kant van het pedaal dat omlaag gaat. Staand (<paramref name="standing"/> = 1) komt het bekken boven de
-        /// trapas, richt de romp zich op, en wiegt de fiets onder hem heen en weer. Het hoofd blijft rustig vooruit kijken.
+        /// trapas, richt de romp zich op, en wiegt de fiets onder hem heen en weer. Het hoofd blijft rustig en kijkt af en toe een beetje rond.
         /// </summary>
         public RiderPosture Posture(float angleRadians, float standing, float time)
         {
@@ -187,7 +187,7 @@ namespace FietsApp
             // Alles hangt aan de fiets; het lijf draait tegen het wiegen van de fiets in en blijft zo rechtop.
             var against = Quaternion.Euler(0f, 0f, -roll);
             var torso = new Pose(against * upright.position, against * upright.rotation);
-            var look = against * Quaternion.Slerp(Quaternion.identity, turn, 0.3f) * Quaternion.Euler(0.5f * breath, 0f, 0f);
+            var look = against * Quaternion.Slerp(Quaternion.identity, turn, 0.3f) * Quaternion.Euler(0.5f * breath, 3f * Mathf.Sin(time * 0.23f) + 1.5f * Mathf.Sin(time * 0.61f), 0f); // kijkt rustig rond
             var neck = torso.position + torso.rotation * NeckBase;
             return new RiderPosture(torso, new Pose(neck - look * NeckBase, look), roll);
         }

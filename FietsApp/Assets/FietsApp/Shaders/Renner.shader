@@ -45,7 +45,7 @@ Shader "FietsApp/Renner"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float3 rest : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float3 rest : TEXCOORD0; half4 open : COLOR; };
 
             struct Varyings
             {
@@ -54,12 +54,14 @@ Shader "FietsApp/Renner"
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
+                half open : TEXCOORD4; // hoe vrij de plek ligt (1) of juist in een hoek
             };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 output.rest = input.rest;
+                output.open = input.open.r;
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
@@ -103,13 +105,27 @@ Shader "FietsApp/Renner"
                 return body * float2(saturate(zip + opening + sides + hem + panel + bib), (elastic + teeth) * saturate(1.5 - pixel * 700.0));
             }
 
+            // Waar de stof plooit: een gebogen renner staat strak over zijn rug, met dwarse plooien op de buik en bij de oksels.
+            float Slack(float3 p)
+            {
+                if (_Kit <= 0.0) return 1.0;
+                float3 r = p - _SpineStart.xyz;
+                float f = dot(r, _SpineUp.xyz) / _SpineStart.w, back = dot(r, _SpineBack.xyz), x = abs(r.x);
+                float body = smoothstep(0.17, 0.13, x) * smoothstep(-0.1, 0.05, f) * smoothstep(1.0, 0.9, f);
+                float belly = smoothstep(0.03, -0.05, back) * smoothstep(0.8, 0.45, f);
+                float armpit = smoothstep(0.13, 0.03, length(float3(x - 0.14, (f - 0.8) * _SpineStart.w, back + 0.02)));
+                return lerp(1.1, 0.45 + 1.7 * belly, body) + 1.4 * armpit;
+            }
+
             // Hoogte (m) van de stof boven het gladde lichaam.
             float Relief(float3 p, float detail, float pixel)
             {
                 // Vouwen lopen dwars om het lijf: smal in de lengte, breed opzij.
                 float warp = Noise3(p * 9.0) * 1.4;
                 float fold = 2.0 * Noise3(float3(p.x * 7.0, p.y * 24.0 + warp, p.z * 20.0 - warp)) - 1.0;
-                float height = exp(-5.0 * fold * fold) * 0.0022 * _Folds; // ronde rug, geen scherpe knik
+                float small = 2.0 * Noise3(float3(p.x * 17.0 + warp, p.y * 52.0, p.z * 46.0 + warp)) - 1.0;
+                float height = (exp(-5.0 * fold * fold) * 0.0026 + exp(-6.0 * small * small) * 0.0007) * _Folds * Slack(p); // ronde ruggen, geen scherpe knik
+                height += (Noise3(p * float3(60.0, 30.0, 30.0)) - 0.5) * 0.0006 * _Skin; // spieren en pezen onder de huid
                 float3 q = p * 1100.0; // ribbeltje van een millimeter of drie
                 height += (sin(q.x + q.z) * sin(q.y * 1.1)) * 0.00006 * _Weave * detail;
                 height += (Noise3(p * 420.0) - 0.5) * 0.0001 * _Skin * detail;
@@ -146,6 +162,10 @@ Shader "FietsApp/Renner"
                 half3 albedo = _BaseColor.rgb;
                 float blotch = Noise3(input.rest * 26.0) * 0.6 + Noise3(input.rest * 75.0) * 0.4;
                 albedo *= lerp(1.0, lerp(half3(0.9, 0.84, 0.82), half3(1.06, 1.04, 1.02), blotch), _Skin);
+                float open = lerp(1.0, input.open, 0.85);
+                // Huid: rood waar het bloed zit, gloeiend in de plooien, en ongelijk glimmend van het zweet.
+                albedo *= lerp(half3(1, 1, 1), lerp(half3(1.0, 0.86, 0.82), half3(0.98, 0.99, 0.97), smoothstep(0.3, 0.7, Noise3(input.rest * 9.0))), _Skin);
+                float sweat = lerp(1.0, 0.75 + 0.6 * Noise3(input.rest * 34.0), _Skin);
                 if (_Kit > 0.0) albedo *= 1.0 - 0.45 * _Kit * Seams(input.rest, pixel).x;
                 if (_Skin > 0.0)
                 {
@@ -174,9 +194,11 @@ Shader "FietsApp/Renner"
 
                 SurfaceData surface = (SurfaceData)0;
                 surface.albedo = albedo;
-                surface.smoothness = _Smoothness;
-                surface.occlusion = 1;
+                surface.smoothness = saturate(_Smoothness * sweat);
+                surface.occlusion = open;
                 surface.alpha = 1;
+
+                surface.albedo *= lerp(lerp(half3(1, 1, 1), half3(1.0, 0.75, 0.68), _Skin), 1.0, open) * lerp(0.72, 1.0, open);
 
                 half4 lit = UniversalFragmentPBR(inputData, surface);
                 Light light = GetMainLight(inputData.shadowCoord);
